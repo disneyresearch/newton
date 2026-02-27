@@ -47,6 +47,7 @@ class Example:
         num_worlds: int = 1,
         max_steps: int = 1000,
         use_cuda_graph: bool = False,
+        joint_dynamics: bool = False,
         gravity: bool = True,
         ground: bool = True,
         logging: bool = False,
@@ -59,9 +60,10 @@ class Example:
     ):
         # Initialize target frames per second and corresponding time-steps
         self.fps = 60
-        self.sim_dt = 0.001
+        sim_dt_target = 0.01 if joint_dynamics else 0.001
         self.frame_dt = 1.0 / self.fps
-        self.sim_substeps = max(1, round(self.frame_dt / self.sim_dt))
+        self.sim_substeps = max(1, round(self.frame_dt / sim_dt_target))
+        self.sim_dt = self.frame_dt / self.sim_substeps
         self.max_steps = max_steps
 
         # Cache the device and other internal flags
@@ -84,7 +86,7 @@ class Example:
             model_path = root_path + "Gazelle.usda/Gazelle_robopt.usda"
             ground_height = 0.024
             top_height = 1.9647119
-        elif which == 3:  # IronMan (UNSTABLE)
+        elif which == 3:  # IronMan
             model_path = root_path + "IronMan.usda/IronMan_robopt.usda"
             ground_height = -0.84514405
             top_height = 1.98352743
@@ -92,7 +94,7 @@ class Example:
             model_path = root_path + "Kansas.usda/Kansas_robopt.usda"
             ground_height = -0.58129031
             top_height = 1.78313203
-        elif which == 5:  # Louis (NOT LOADING CURRENTLY)
+        elif which == 5:  # Louis
             model_path = root_path + "Louis.usda/Louis_robopt.usda"
             ground_height = -0.75961003
             top_height = 1.89627037
@@ -106,7 +108,11 @@ class Example:
         msg.notif("Constructing builder from imported USD ...")
         importer = USDImporter()
         self.builder: ModelBuilder = make_homogeneous_builder(
-            num_worlds=num_worlds, build_fn=importer.import_from, load_static_geometry=True, source=model_path
+            num_worlds=num_worlds,
+            build_fn=importer.import_from,
+            load_drive_dynamics=joint_dynamics,
+            load_static_geometry=True,
+            source=model_path,
         )
         msg.info("total mass: %f", self.builder.worlds[0].mass_total)
         msg.info("total diag inertia: %f", self.builder.worlds[0].inertia_total)
@@ -127,9 +133,9 @@ class Example:
         settings = SimulatorSettings()
         settings.dt = self.sim_dt
         settings.solver.problem.alpha = 0.1
-        settings.solver.padmm.primal_tolerance = 1e-4
-        settings.solver.padmm.dual_tolerance = 1e-4
-        settings.solver.padmm.compl_tolerance = 1e-4
+        settings.solver.padmm.primal_tolerance = 1e-6
+        settings.solver.padmm.dual_tolerance = 1e-6
+        settings.solver.padmm.compl_tolerance = 1e-6
         settings.solver.padmm.max_iterations = 100
         settings.solver.padmm.eta = 1e-5
         settings.solver.padmm.rho_0 = 0.1  # 0.02  # try 0.02 for Balanced update
@@ -288,6 +294,11 @@ class Example:
         if self.viewer is not None and self.viewer._record_video:
             output_dir = path if path is not None else self.viewer._video_folder
             output_path = os.path.join(output_dir, f"recording_{self.model_name}.mp4")
+            if os.path.exists(output_path):
+                for i in range(100):
+                    output_path = os.path.join(output_dir, f"recording_{self.model_name}_{i:02d}.mp4")
+                    if not os.path.exists(output_path):
+                        break
             self.viewer.generate_video(output_filename=output_path, fps=self.fps, keep_frames=keep_frames)
 
 
@@ -302,6 +313,12 @@ if __name__ == "__main__":
     parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=False, help="Run in headless mode")
     parser.add_argument("--num-worlds", type=int, default=1, help="Number of worlds to simulate in parallel")
     parser.add_argument("--num-steps", type=int, default=200, help="Number of steps for headless mode")
+    parser.add_argument(
+        "--joint-dynamics",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enables joint dynamics",
+    )
     parser.add_argument(
         "--gravity", action=argparse.BooleanOptionalAction, default=True, help="Enables gravity in the simulation"
     )
@@ -372,6 +389,7 @@ if __name__ == "__main__":
     example = Example(
         device=device,
         use_cuda_graph=use_cuda_graph,
+        joint_dynamics=args.joint_dynamics,
         num_worlds=args.num_worlds,
         linear_solver=args.linear_solver,
         linear_solver_maxiter=args.linear_solver_maxiter,
