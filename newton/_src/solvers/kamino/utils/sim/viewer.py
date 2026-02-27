@@ -241,6 +241,7 @@ class ViewerKamino(ViewerGL):
         # Initialize video recording settings
         self._record_video = record_video
         self._video_folder = video_folder or "./frames"
+        self._created_video_folder = False
         self._async_save = async_save
         self._skip_img_idx = skip_img_idx
         self._img_idx = 0
@@ -250,6 +251,7 @@ class ViewerKamino(ViewerGL):
         self._show_contacts = show_contacts
 
         if self._record_video:
+            self._created_video_folder = not os.path.exists(self._video_folder)
             os.makedirs(self._video_folder, exist_ok=True)
 
     def render_geometry(self, body_poses: wp.array, geom: GeometryDescriptor, scope: str):
@@ -693,6 +695,8 @@ class ViewerKamino(ViewerGL):
                 msg.info("Deleting png frames...")
                 for frame_path in frame_files:
                     os.remove(frame_path)
+                if self._created_video_folder:
+                    os.rmdir(self._video_folder)
                 msg.info("Frames deleted")
 
             return True
