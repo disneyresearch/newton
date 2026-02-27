@@ -73,35 +73,42 @@ class Example:
 
         # Pick model
         root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
-        which = 4
-        if which == 0:  # A1000
-            model_path = root_path + "A1000.usda/A1000_robopt.usda"
-            ground_height = -0.50427432
-            top_height = 1.81120916
-        elif which == 1:  # BDX (fixed pelvis)
+        which = 0
+        if which == 0:  # BDX (fixed pelvis)
             model_path = root_path + "BDX_fixed_pelvis.usda/BDX_fixed_pelvis_robopt.usda"
             ground_height = -0.34118753
             top_height = 0.29422529
+            hor_size = 0.630830843423171
+        elif which == 1:  # Misha
+            model_path = root_path + "Misha.usda/Misha_robopt.usda"
+            ground_height = -0.046935
+            top_height = 0.32719702
+            hor_size = 0.5533497180490314
         elif which == 2:  # Gazelle
             model_path = root_path + "Gazelle.usda/Gazelle_robopt.usda"
             ground_height = 0.024
             top_height = 1.9647119
-        elif which == 3:  # IronMan
-            model_path = root_path + "IronMan.usda/IronMan_robopt.usda"
-            ground_height = -0.84514405
-            top_height = 1.98352743
-        elif which == 4:  # Kansas
+            hor_size = 1.311339009370567
+        elif which == 3:  # Kansas
             model_path = root_path + "Kansas.usda/Kansas_robopt.usda"
             ground_height = -0.58129031
             top_height = 1.78313203
-        elif which == 5:  # Louis
+            hor_size = 2.3935657183743704
+        elif which == 4:  # Louis
             model_path = root_path + "Louis.usda/Louis_robopt.usda"
             ground_height = -0.75961003
             top_height = 1.89627037
-        elif which == 6:  # Misha
-            model_path = root_path + "Misha.usda/Misha_robopt.usda"
-            ground_height = -0.046935
-            top_height = 0.32719702
+            hor_size = 3.3656623436200968
+        elif which == 5:  # IronMan
+            model_path = root_path + "IronMan.usda/IronMan_robopt.usda"
+            ground_height = -0.84514405
+            top_height = 1.98352743
+            hor_size = 1.688288111918465
+        elif which == 6:  # A1000
+            model_path = root_path + "A1000.usda/A1000_robopt.usda"
+            ground_height = -0.50427432
+            top_height = 1.81120916
+            hor_size = 1.9884896789039248
         self.model_name = model_path.split("/")[-1].split("_")[0]
 
         # Create a model builder from the imported USD
@@ -191,11 +198,10 @@ class Example:
             )
 
             camera_height = 0.5 * (ground_height + top_height)
-            cam_fov_x = self.viewer.camera.fov
-            aspect_ratio = self.viewer.camera.width / self.viewer.camera.height
-            cam_fov_y = 2.0 * np.atan(1.0 / aspect_ratio * np.tan(0.5 * cam_fov_x))
+            cam_fov_y = np.radians(self.viewer.camera.fov)
             model_half_height = 0.5 * (top_height - ground_height)
-            camera_dist = model_half_height / np.tan(0.5 * cam_fov_y)
+            target_half_height = model_half_height + 0.5 * hor_size * np.tan(0.5 * cam_fov_y)
+            camera_dist = target_half_height / np.tan(0.5 * cam_fov_y)
             self.viewer.set_camera(
                 wp.vec3f(0.5 * np.sqrt(2) * camera_dist, 0.5 * np.sqrt(2) * camera_dist, camera_height), 0.0, -135.0
             )
