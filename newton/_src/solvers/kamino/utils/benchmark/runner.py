@@ -29,7 +29,7 @@ from ...utils.control.rand import RandomJointController
 from ...utils.device import get_device_malloc_info
 from ...utils.sim import SimulationLogger, Simulator, SimulatorConfig, ViewerKamino
 from .metrics import BenchmarkMetrics
-from .problems import CameraConfig, ControlConfig
+from .problems import CameraConfig, ControlConfig, ProblemDimensions
 
 ###
 # Types
@@ -275,6 +275,17 @@ def run_single_benchmark(
         total_steps=int(simulator.sim.solver.data.time.steps.numpy()[0]),
         memory_used=float(wp.get_mempool_used_mem_current(device) if device.is_cuda else 0.0),
     )
+
+    # Record problem dimensions
+    problem_name = metrics._problem_names[problem_idx]
+    if problem_name not in metrics._problem_dims:
+        metrics._problem_dims[problem_name] = ProblemDimensions(
+            num_body_dofs=simulator.sim.model.size.max_of_num_body_dofs,
+            num_joint_dofs=simulator.sim.model.size.max_of_num_joint_dofs,
+            min_delassus_dim=simulator.sim.model.size.max_of_num_kinematic_joint_cts
+            + simulator.sim.model.size.max_of_num_dynamic_joint_cts,
+            max_delassus_dim=simulator.sim.model.size.max_of_max_total_cts,
+        )
 
     # Optionally also print the total device memory allocated during the benchmark run
     if print_device_info:
