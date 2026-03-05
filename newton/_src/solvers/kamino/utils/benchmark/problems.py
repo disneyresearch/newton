@@ -13,7 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
@@ -24,7 +23,7 @@ import warp as wp
 import newton.utils
 
 from ...core.builder import ModelBuilderKamino
-from ...models import basics, get_examples_usd_assets_path
+from ...models import basics
 from ...models.builders.utils import (
     add_ground_box,
     make_homogeneous_builder,
@@ -118,7 +117,7 @@ def make_benchmark_problem_fourbar(
             builder.gravity[w].enabled = gravity
         return builder
 
-    control = ControlConfig(decimation=20, scale=1.0)
+    control = ControlConfig(decimation=20, scale=10.0)
     camera = CameraConfig(
         position=(-0.2, -0.5, 0.1),
         pitch=-5.0,
@@ -141,7 +140,12 @@ def make_benchmark_problem_dr_legs(
         msg.notif("Constructing builder from imported USD ...")
         importer = USDImporter()
         builder: ModelBuilderKamino = make_homogeneous_builder(
-            num_worlds=num_worlds, build_fn=importer.import_from, load_static_geometry=True, source=asset_file
+            num_worlds=num_worlds,
+            build_fn=importer.import_from,
+            load_static_geometry=True,
+            source=asset_file,
+            load_drive_dynamics=True,
+            use_angular_drive_scaling=True,
         )
         # Offset the model to place it above the ground
         # NOTE: The USD model is centered at the origin
@@ -157,7 +161,7 @@ def make_benchmark_problem_dr_legs(
         return builder
 
     # Set control configurations
-    control = ControlConfig(decimation=20, scale=0.25)
+    control = ControlConfig(decimation=20, scale=5.0)
     # Set the camera configuration for better visualization of the system
     camera = CameraConfig(
         position=(0.6, 0.6, 0.3),
