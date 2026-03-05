@@ -22,18 +22,16 @@ from warp.context import Devicelike
 
 import newton
 import newton.examples
-from newton._src.solvers.kamino.core.builder import ModelBuilder
+from newton._src.solvers.kamino.core.builder import ModelBuilderKamino
 from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
 from newton._src.solvers.kamino.linalg.linear import LinearSolverTypeToName as LinearSolverShorthand
 from newton._src.solvers.kamino.models.builders.utils import (
     add_ground_box,
     make_homogeneous_builder,
 )
-from newton._src.solvers.kamino.solvers.padmm import PADMMPenaltyUpdate, PADMMWarmStartMode
-from newton._src.solvers.kamino.solvers.warmstart import WarmstarterContacts
 from newton._src.solvers.kamino.utils import logger as msg
 from newton._src.solvers.kamino.utils.io.usd import USDImporter
-from newton._src.solvers.kamino.utils.sim import SimulationLogger, Simulator, SimulatorSettings, ViewerKamino
+from newton._src.solvers.kamino.utils.sim import SimulationLogger, Simulator, SimulatorConfig, ViewerKamino
 
 ###
 # Example class
@@ -114,7 +112,7 @@ class Example:
         # Create a model builder from the imported USD
         msg.notif("Constructing builder from imported USD ...")
         importer = USDImporter()
-        self.builder: ModelBuilder = make_homogeneous_builder(
+        self.builder: ModelBuilderKamino = make_homogeneous_builder(
             num_worlds=num_worlds,
             build_fn=importer.import_from,
             load_drive_dynamics=joint_dynamics,
@@ -136,40 +134,40 @@ class Example:
         for w in range(self.builder.num_worlds):
             self.builder.gravity[w].enabled = gravity
 
-        # Set solver settings
-        settings = SimulatorSettings()
-        settings.dt = self.sim_dt
-        settings.solver.problem.alpha = 0.1
-        settings.solver.padmm.primal_tolerance = 1e-6
-        settings.solver.padmm.dual_tolerance = 1e-6
-        settings.solver.padmm.compl_tolerance = 1e-6
-        settings.solver.padmm.max_iterations = 100
-        settings.solver.padmm.eta = 1e-5
-        settings.solver.padmm.rho_0 = 0.1  # 0.02  # try 0.02 for Balanced update
-        settings.solver.padmm.rho_min = 0.01
-        settings.solver.padmm.penalty_update_method = PADMMPenaltyUpdate.FIXED  # try BALANCED
-        settings.solver.use_solver_acceleration = True
-        settings.solver.warmstart_mode = PADMMWarmStartMode.CONTAINERS
-        settings.solver.contact_warmstart_method = WarmstarterContacts.Method.GEOM_PAIR_NET_FORCE
-        settings.solver.collect_solver_info = False
-        settings.solver.compute_metrics = logging and not use_cuda_graph
+        # Set solver config
+        config = SimulatorConfig()
+        config.dt = self.sim_dt
+        config.solver.problem.alpha = 0.1
+        config.solver.padmm.primal_tolerance = 1e-6
+        config.solver.padmm.dual_tolerance = 1e-6
+        config.solver.padmm.compl_tolerance = 1e-6
+        config.solver.padmm.max_iterations = 100
+        config.solver.padmm.eta = 1e-5
+        config.solver.padmm.rho_0 = 0.1  # 0.02  # try 0.02 for Balanced update
+        config.solver.padmm.rho_min = 0.01
+        config.solver.padmm.penalty_update_method = "fixed"  # try "balanced"
+        config.solver.use_solver_acceleration = True
+        config.solver.warmstart_mode = "containers"
+        config.solver.contact_warmstart_method = "geom_pair_net_force"
+        config.solver.collect_solver_info = False
+        config.solver.compute_metrics = logging and not use_cuda_graph
         linear_solver_cls = {v: k for k, v in LinearSolverShorthand.items()}[linear_solver.upper()]
-        settings.solver.linear_solver_type = linear_solver_cls
-        settings.solver.linear_solver_kwargs = {"maxiter": linear_solver_maxiter} if linear_solver_maxiter > 0 else {}
-        settings.solver.sparse = True
-        settings.solver.sparse_jacobian = True
+        config.solver.linear_solver_type = linear_solver_cls
+        config.solver.linear_solver_kwargs = {"maxiter": linear_solver_maxiter} if linear_solver_maxiter > 0 else {}
+        config.solver.sparse = True
+        config.solver.sparse_jacobian = True
         if avoid_graph_conditionals:
-            settings.solver.padmm.max_iterations = 30
-            settings.solver.linear_solver_kwargs = {"maxiter": 30}  # , "preconditioner": "jacobi"}
+            config.solver.padmm.max_iterations = 30
+            config.solver.linear_solver_kwargs = {"maxiter": 30}  # , "preconditioner": "jacobi"}
         else:
-            settings.solver.padmm.max_iterations = 200
-            settings.solver.linear_solver_kwargs = {"maxiter": 15}  # , "preconditioner": "jacobi"}
-        settings.solver.avoid_graph_conditionals = avoid_graph_conditionals
+            config.solver.padmm.max_iterations = 200
+            config.solver.linear_solver_kwargs = {"maxiter": 15}  # , "preconditioner": "jacobi"}
+        config.solver.avoid_graph_conditionals = avoid_graph_conditionals
 
         # Create a simulator
         msg.notif("Building the simulator...")
         with wp.ScopedTimer("Build simulator", synchronize=True):
-            self.sim = Simulator(builder=self.builder, settings=settings, device=device)
+            self.sim = Simulator(builder=self.builder, config=config, device=device)
 
         # Initialize the data logger
         self.logger: SimulationLogger | None = None
