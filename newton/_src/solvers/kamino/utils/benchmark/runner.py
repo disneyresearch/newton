@@ -27,7 +27,7 @@ from ...examples import print_progress_bar
 from ...utils import logger as msg
 from ...utils.control.rand import RandomJointController
 from ...utils.device import get_device_malloc_info
-from ...utils.sim import SimulationLogger, Simulator, SimulatorConfig, ViewerKamino
+from ...utils.sim import SimulationLogger, Simulator, ViewerKamino
 from .metrics import BenchmarkMetrics
 from .problems import CameraConfig, ControlConfig, ProblemDimensions
 
@@ -40,7 +40,7 @@ class BenchmarkSim:
     def __init__(
         self,
         builder: ModelBuilderKamino,
-        configs: SimulatorConfig,
+        configs: Simulator.Config,
         control: ControlConfig | None = None,
         camera: CameraConfig | None = None,
         device: wp.DeviceLike = None,
@@ -231,7 +231,7 @@ def run_single_benchmark(
     metrics: BenchmarkMetrics,
     args: argparse.Namespace,
     builder: ModelBuilderKamino,
-    configs: SimulatorConfig,
+    configs: Simulator.Config,
     control: ControlConfig | None = None,
     camera: CameraConfig | None = None,
     device: wp.DeviceLike = None,

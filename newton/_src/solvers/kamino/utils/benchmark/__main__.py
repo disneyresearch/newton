@@ -31,7 +31,7 @@ from newton._src.solvers.kamino.utils.benchmark.render import (
 )
 from newton._src.solvers.kamino.utils.benchmark.runner import run_single_benchmark
 from newton._src.solvers.kamino.utils.device import get_device_spec_info
-from newton._src.solvers.kamino.utils.sim import SimulatorConfig
+from newton._src.solvers.kamino.utils.sim import Simulator
 
 ###
 # Constants
@@ -327,7 +327,7 @@ def benchmark_run(args: argparse.Namespace):
 
             # Construct simulator configurations based on the solver
             # configurations for the current benchmark configuration
-            sim_configs = SimulatorConfig(dt=args.dt, solver=configs)
+            sim_configs = Simulator.Config(dt=args.dt, solver=configs)
 
             # Execute the benchmark for the current problem and settings
             run_single_benchmark(
