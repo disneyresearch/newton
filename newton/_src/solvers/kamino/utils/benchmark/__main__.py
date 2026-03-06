@@ -328,6 +328,7 @@ def benchmark_run(args: argparse.Namespace):
             # Construct simulator configurations based on the solver
             # configurations for the current benchmark configuration
             sim_configs = Simulator.Config(dt=args.dt, solver=configs)
+            sim_configs.solver.enable_fk_solver = False
 
             # Execute the benchmark for the current problem and settings
             run_single_benchmark(
