@@ -21,15 +21,15 @@ import warp as wp
 
 import newton
 import newton.examples
-from newton._src.solvers.kamino.core.builder import ModelBuilderKamino
+from newton._src.solvers.kamino._src.core.builder import ModelBuilderKamino
+from newton._src.solvers.kamino._src.models import get_basics_usd_assets_path
+from newton._src.solvers.kamino._src.models.builders.basics import build_box_pendulum_vertical
+from newton._src.solvers.kamino._src.models.builders.utils import make_homogeneous_builder
+from newton._src.solvers.kamino._src.utils import logger as msg
+from newton._src.solvers.kamino._src.utils.control import JointSpacePIDController
+from newton._src.solvers.kamino._src.utils.io.usd import USDImporter
+from newton._src.solvers.kamino._src.utils.sim import SimulationLogger, Simulator, ViewerKamino
 from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
-from newton._src.solvers.kamino.models import get_basics_usd_assets_path
-from newton._src.solvers.kamino.models.builders.basics import build_box_pendulum_vertical
-from newton._src.solvers.kamino.models.builders.utils import make_homogeneous_builder
-from newton._src.solvers.kamino.utils import logger as msg
-from newton._src.solvers.kamino.utils.control import JointSpacePIDController
-from newton._src.solvers.kamino.utils.io.usd import USDImporter
-from newton._src.solvers.kamino.utils.sim import SimulationLogger, Simulator, ViewerKamino
 
 ###
 # Example class
@@ -307,7 +307,7 @@ if __name__ == "__main__":
 
     # Determine if CUDA graphs should be used for execution
     can_use_cuda_graph = device.is_cuda and wp.is_mempool_enabled(device)
-    use_cuda_graph = can_use_cuda_graph & args.cuda_graph
+    use_cuda_graph = can_use_cuda_graph and args.cuda_graph
     msg.info(f"can_use_cuda_graph: {can_use_cuda_graph}")
     msg.info(f"use_cuda_graph: {use_cuda_graph}")
     msg.info(f"device: {device}")
@@ -339,7 +339,7 @@ if __name__ == "__main__":
         if hasattr(example.viewer, "set_camera"):
             camera_pos = wp.vec3(0.0, -2.0, 1.0)
             pitch = -10.0
-            yaw = 90  # Changed to -90 degrees to look left
+            yaw = 90
             example.viewer.set_camera(camera_pos, pitch, yaw)
 
         # Launch the example using Newton's built-in runtime

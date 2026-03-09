@@ -15,19 +15,18 @@
 
 """Unit tests for `solvers/metrics.py`."""
 
-import os
 import unittest
 
 import numpy as np
 import warp as wp
 
-from newton._src.solvers.kamino.integrators.euler import integrate_euler_semi_implicit
-from newton._src.solvers.kamino.models.builders.basics import build_box_on_plane, build_boxes_hinged
-from newton._src.solvers.kamino.solvers.metrics import SolutionMetrics
-from newton._src.solvers.kamino.solvers.padmm import PADMMSolver
+from newton._src.solvers.kamino._src.integrators.euler import integrate_euler_semi_implicit
+from newton._src.solvers.kamino._src.models.builders.basics import build_box_on_plane, build_boxes_hinged
+from newton._src.solvers.kamino._src.solvers.metrics import SolutionMetrics
+from newton._src.solvers.kamino._src.solvers.padmm import PADMMSolver
+from newton._src.solvers.kamino._src.utils import logger as msg
 from newton._src.solvers.kamino.tests import setup_tests, test_context
 from newton._src.solvers.kamino.tests.test_solvers_padmm import TestSetup
-from newton._src.solvers.kamino.utils import logger as msg
 
 ###
 # Tests
@@ -40,12 +39,6 @@ class TestSolverMetrics(unittest.TestCase):
             setup_tests(clear_cache=False)
         self.default_device = wp.get_device(test_context.device)
         self.verbose = test_context.verbose  # Set to True for detailed output
-        self.savefig = False  # Set to True to generate solver info plots
-        self.output_dir = os.path.dirname(os.path.realpath(__file__)) + "/output/test_solvers_padmm"
-
-        # Create output directory if saving figures
-        if self.savefig:
-            os.makedirs(self.output_dir, exist_ok=True)
 
         # Set debug-level logging to print verbose test output to console
         if self.verbose:

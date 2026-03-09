@@ -22,16 +22,16 @@ from typing import Any
 
 import numpy as np
 
-from ...core.bodies import RigidBodiesModel
-from ...core.builder import ModelBuilderKamino
-from ...core.control import ControlKamino
-from ...core.geometry import GeometriesModel
-from ...core.joints import JointsModel
-from ...core.materials import MaterialPairsModel, MaterialsModel
-from ...core.model import ModelKamino, ModelKaminoInfo
-from ...core.size import SizeKamino
-from ...core.state import StateKamino
-from ...utils import logger as msg
+from ..._src.core.bodies import RigidBodiesModel
+from ..._src.core.builder import ModelBuilderKamino
+from ..._src.core.control import ControlKamino
+from ..._src.core.geometry import GeometriesModel
+from ..._src.core.joints import JointsModel
+from ..._src.core.materials import MaterialPairsModel, MaterialsModel
+from ..._src.core.model import ModelKamino, ModelKaminoInfo
+from ..._src.core.size import SizeKamino
+from ..._src.core.state import StateKamino
+from ..._src.utils import logger as msg
 
 ###
 # Module interface
@@ -109,7 +109,12 @@ def assert_scalar_attributes_equal(test: unittest.TestCase, obj0: Any, obj1: Any
 
 
 def assert_array_attributes_equal(
-    test: unittest.TestCase, obj0: Any, obj1: Any, attributes: list[str], rtol: dict[str, float] | None = None
+    test: unittest.TestCase,
+    obj0: Any,
+    obj1: Any,
+    attributes: list[str],
+    rtol: dict[str, float] | None = None,
+    atol: dict[str, float] | None = None,
 ) -> None:
     for attr in attributes:
         # Check if attribute exists in both objects
@@ -154,6 +159,7 @@ def assert_array_attributes_equal(
             desired=attr1.numpy(),
             err_msg=f"{obj_name}.{attr} are not equal.",
             rtol=rtol.get(attr, 1e-6) if rtol else 1e-6,
+            atol=atol.get(attr, 1e-6) if atol else 1e-6,
         )
 
 
@@ -422,6 +428,7 @@ def assert_model_bodies_equal(
     bodies1: RigidBodiesModel,
     excluded: list[str] | None = None,
     rtol: dict[str, float] | None = None,
+    atol: dict[str, float] | None = None,
 ) -> None:
     assert_scalar_attributes_equal(test, bodies0, bodies1, ["num_bodies", "label"])
     array_attributes = [
@@ -437,7 +444,7 @@ def assert_model_bodies_equal(
     ]
     if excluded:
         array_attributes = [attr for attr in array_attributes if attr not in excluded]
-    assert_array_attributes_equal(test, bodies0, bodies1, array_attributes, rtol=rtol)
+    assert_array_attributes_equal(test, bodies0, bodies1, array_attributes, rtol=rtol, atol=atol)
 
 
 def assert_model_joints_equal(
@@ -563,10 +570,11 @@ def assert_model_equal(
     skip_geom_margin_and_gap: bool = False,
     excluded: list[str] | None = None,
     rtol: dict[str, float] | None = None,
+    atol: dict[str, float] | None = None,
 ) -> None:
     assert_model_size_equal(test, model0.size, model1.size, excluded)
     assert_model_info_equal(test, model0.info, model1.info, excluded)
-    assert_model_bodies_equal(test, model0.bodies, model1.bodies, excluded, rtol=rtol)
+    assert_model_bodies_equal(test, model0.bodies, model1.bodies, excluded, rtol=rtol, atol=atol)
     assert_model_joints_equal(test, model0.joints, model1.joints, excluded)
     geom_excluded = excluded
     if skip_geom_source_ptr or skip_geom_group_and_collides or skip_geom_margin_and_gap:

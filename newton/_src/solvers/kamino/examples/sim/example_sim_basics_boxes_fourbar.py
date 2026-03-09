@@ -21,18 +21,18 @@ import warp as wp
 
 import newton
 import newton.examples
-from newton._src.solvers.kamino.core.builder import ModelBuilderKamino
-from newton._src.solvers.kamino.core.types import float32
-from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
-from newton._src.solvers.kamino.models import get_basics_usd_assets_path
-from newton._src.solvers.kamino.models.builders.basics import build_boxes_fourbar
-from newton._src.solvers.kamino.models.builders.utils import (
+from newton._src.solvers.kamino._src.core.builder import ModelBuilderKamino
+from newton._src.solvers.kamino._src.core.types import float32
+from newton._src.solvers.kamino._src.models import get_basics_usd_assets_path
+from newton._src.solvers.kamino._src.models.builders.basics import build_boxes_fourbar
+from newton._src.solvers.kamino._src.models.builders.utils import (
     make_homogeneous_builder,
     set_uniform_body_pose_offset,
 )
-from newton._src.solvers.kamino.utils import logger as msg
-from newton._src.solvers.kamino.utils.io.usd import USDImporter
-from newton._src.solvers.kamino.utils.sim import SimulationLogger, Simulator, ViewerKamino
+from newton._src.solvers.kamino._src.utils import logger as msg
+from newton._src.solvers.kamino._src.utils.io.usd import USDImporter
+from newton._src.solvers.kamino._src.utils.sim import SimulationLogger, Simulator, ViewerKamino
+from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
 
 ###
 # Module configs
@@ -209,6 +209,7 @@ class Example:
                 source=USD_MODEL_PATH,
                 load_drive_dynamics=implicit_pd,
                 load_static_geometry=ground,
+                use_angular_drive_scaling=True,
             )
             # Set joint armature and damping because the purely
             # UsdPhysics schema does not support these properties yet
@@ -227,13 +228,6 @@ class Example:
                 dynamic_joints=implicit_pd,
                 implicit_pd=implicit_pd,
             )
-
-        # TODO
-        for joint in self.builder.joints:
-            if joint.is_actuated:
-                msg.error(f"Actuated Joint:\n{joint}")
-            else:
-                msg.warning(f"Passive Joint:\n{joint}")
 
         # Offset the model to place it above the ground
         # NOTE: The USD model is centered at the origin
@@ -460,7 +454,7 @@ if __name__ == "__main__":
 
     # Determine if CUDA graphs should be used for execution
     can_use_cuda_graph = device.is_cuda and wp.is_mempool_enabled(device)
-    use_cuda_graph = can_use_cuda_graph & args.cuda_graph
+    use_cuda_graph = can_use_cuda_graph and args.cuda_graph
     msg.info(f"can_use_cuda_graph: {can_use_cuda_graph}")
     msg.info(f"use_cuda_graph: {use_cuda_graph}")
     msg.info(f"device: {device}")
