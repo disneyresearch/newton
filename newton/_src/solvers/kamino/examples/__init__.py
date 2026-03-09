@@ -85,7 +85,7 @@ def run_headless(example, progress: bool = True):
     msg.notif("Finished headless run")
     print_statistics(timings["Step"], "Step time")
     print_statistics(admm_iteration_counts, "ADMM iterations")
-    max_admm_steps = example.sim.settings.solver.padmm.max_iterations
+    max_admm_steps = example.sim.config.solver.padmm.max_iterations
     convergence_rate = (admm_iteration_counts < max_admm_steps).sum() / admm_iteration_counts.size
     print(f"ADMM convergence rate: {100 * convergence_rate}%")
 

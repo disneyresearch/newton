@@ -24,7 +24,7 @@ import warp as wp
 import newton.utils
 
 from ...core.builder import ModelBuilderKamino
-from ...models import basics, get_examples_usd_assets_path
+from ...models import basics
 from ...models.builders.utils import (
     add_ground_box,
     make_homogeneous_builder,
@@ -177,9 +177,7 @@ def make_benchmark_problem_ragdoll(
     ground: bool = True,
 ) -> ProblemConfig:
     # Set the path to the external USD assets
-    EXAMPLE_ASSETS_PATH = get_examples_usd_assets_path()
-    if EXAMPLE_ASSETS_PATH is None:
-        raise FileNotFoundError("Failed to find USD assets path for examples: ensure `newton-assets` is installed.")
+    EXAMPLE_ASSETS_PATH = "D:/gmaloisel/Code/kamino_dev/newton/newton/_src/solvers/kamino/_src/models/assets/examples"
 
     # Get path and dimensions based on selected model
     if which == 0:  # BDX (fixed pelvis)
