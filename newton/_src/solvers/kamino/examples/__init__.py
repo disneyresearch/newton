@@ -17,8 +17,10 @@ import os
 import sys
 import time
 
+import numpy as np
 import warp as wp
 
+from ..solvers.padmm.types import PADMMStatus
 from ..utils import logger as msg
 from ..utils.sim import Simulator
 
@@ -60,16 +62,54 @@ def get_examples_data_npy_path() -> str:
 ###
 
 
+def print_statistics(values, name):
+    min_val = np.min(values)
+    max_val = np.max(values)
+    avg_val = np.mean(values)
+    std_val = np.std(values)
+    med_val = np.median(values)
+    print(f"Statistics of {name}:")
+    print(f"\t Range: [{min_val:.4g}, {max_val:.6g}]")
+    print(f"\t Average: {avg_val:.4g} +/- {std_val:.6g} (std)")
+    print(f"\t Median: {med_val:.4g}")
+
+
+@wp.kernel
+def get_it_counts(
+    statuses: wp.array(dtype=PADMMStatus),
+    it: wp.array(dtype=wp.int32),
+):
+    wd_id = wp.tid()
+    it[wd_id] = statuses[wd_id].iterations
+
+
 def run_headless(example, progress: bool = True):
     """Run the simulation in headless mode for a fixed number of steps."""
     msg.notif(f"Running for {example.max_steps} steps...")
     start_time = time.time()
+    timings = {}
+    num_worlds = example.sim.model.size.num_worlds
+    admm_iteration_counts = np.zeros((example.max_steps, num_worlds), dtype=np.int32)
+    admm_it = wp.zeros(dtype=wp.int32, device=example.device, shape=(num_worlds,))
     for i in range(example.max_steps):
-        example.step_once()
+        with wp.ScopedTimer("Step", synchronize=True, use_nvtx=True, color="yellow", print=False, dict=timings):
+            example.step_once()
         wp.synchronize()
+        wp.launch(
+            get_it_counts,
+            dim=[num_worlds],
+            inputs=[example.sim.solver.solver_fd.data.status, admm_it],
+            device=example.device,
+        )
+        admm_iteration_counts[i, :] = admm_it.numpy()
         if progress:
             print_progress_bar(i + 1, example.max_steps, start_time, prefix="Progress", suffix="")
     msg.notif("Finished headless run")
+    print_statistics(timings["Step"], "Step time")
+    print_statistics(admm_iteration_counts, "ADMM iterations")
+    max_admm_steps = example.sim.settings.solver.padmm.max_iterations
+    convergence_rate = (admm_iteration_counts < max_admm_steps).sum() / admm_iteration_counts.size
+    print(f"ADMM convergence rate: {100 * convergence_rate}%")
 
 
 def print_progress_bar(iteration, total, start_time, length=40, prefix="", suffix=""):

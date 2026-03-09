@@ -113,7 +113,7 @@ def parse_benchmark_arguments():
     parser.add_argument(
         "--num-steps",
         type=int,
-        default=100,
+        default=200,
         help="Sets the number of simulation steps to execute. Defaults to `100`.",
     )
     parser.add_argument(
@@ -146,14 +146,14 @@ def parse_benchmark_arguments():
         "--mode",
         type=str,
         choices=SUPPORTED_BENCHMARK_RUN_MODES,
-        default="accuracy",
+        default="total",
         help=f"Defines the benchmark mode to run. Defaults to 'accuracy'.\n{SUPPORTED_BENCHMARK_RUN_MODES}",
     )
     parser.add_argument(
         "--problem",
         type=str,
         choices=BenchmarkProblemNameToConfigFn.keys(),
-        default="dr_legs",
+        default="bdx",
         help="Defines a single problem to benchmark. Defaults to 'dr_legs'. Ignored if '--problem-set' is provided.",
     )
     parser.add_argument(
@@ -232,6 +232,7 @@ def benchmark_run(args: argparse.Namespace):
     # Print device specification info to console for reference
     spec_info = get_device_spec_info(device)
     msg.notif("[Device]: %s", spec_info)
+    print(f"Mempool release threshold: {wp.get_mempool_release_threshold()}")
 
     # Determine if CUDA graphs should be used for execution
     can_use_cuda_graph = device.is_cuda and wp.is_mempool_enabled(device)
@@ -608,6 +609,8 @@ if __name__ == "__main__":
     if args.clear_cache:
         wp.clear_kernel_cache()
         wp.clear_lto_cache()
+    # wp.config.track_allocations = True
+    # wp.init()
 
     # TODO: Make optional
     # Set the verbosity of the global message logger
@@ -616,8 +619,9 @@ if __name__ == "__main__":
     # If the benchmark mode is not "import", first execute the
     # benchmark and then produce output from the collected data
     if args.mode != "import":
-        metrics, export_dir = benchmark_run(args)
-        benchmark_output(metrics=metrics, export_dir=export_dir)
+        # metrics, export_dir = benchmark_run(args)
+        # benchmark_output(metrics=metrics, export_dir=export_dir)
+        run_throughput_profiling(args, problem_idx=3, config_idx=5)
     else:
         if args.import_path is not None:
             msg.notif(f"Loading benchmark data from specified import path '{args.import_path}'.")

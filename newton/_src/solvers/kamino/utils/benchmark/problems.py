@@ -118,7 +118,7 @@ def make_benchmark_problem_fourbar(
             builder.gravity[w].enabled = gravity
         return builder
 
-    control = ControlConfig(decimation=20, scale=10.0)
+    control = ControlConfig(decimation=20, scale=10.0, disable_controller=False)
     camera = CameraConfig(
         position=(-0.2, -0.5, 0.1),
         pitch=-5.0,
@@ -161,7 +161,7 @@ def make_benchmark_problem_dr_legs(
         return builder
 
     # Set control configurations
-    control = ControlConfig(decimation=20, scale=5.0)
+    control = ControlConfig(decimation=20, scale=5.0, disable_controller=True)
     # Set the camera configuration for better visualization of the system
     camera = CameraConfig(
         position=(0.6, 0.6, 0.3),

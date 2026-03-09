@@ -99,6 +99,7 @@ class BenchmarkSim:
                 builder=self.builder,
                 simulator=self.sim,
             )
+            self.viewer._paused = True
             if hasattr(self.viewer, "set_camera") and camera is not None:
                 self.viewer.set_camera(wp.vec3(*camera.position), camera.pitch, camera.yaw)
 
@@ -319,6 +320,7 @@ def run_single_benchmark(
     progress: bool = False,
 ):
     gc.collect()
+    # wp.get_alloc_tracker().clear()
 
     # Create example instance
     simulator = BenchmarkSim(
@@ -373,6 +375,9 @@ def run_single_benchmark(
     if print_device_info:
         mem_info = get_device_malloc_info(simulator.device)
         msg.info("[Device malloc info]: %s", mem_info)
+
+    # Print allocations report
+    # wp.allocation_report(sort='size')
 
     # Deallocate simulator to ensure accurate memory consumption measure for the next run
     del simulator

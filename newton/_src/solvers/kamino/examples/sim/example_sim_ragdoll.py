@@ -56,6 +56,8 @@ class Example:
         record_video: bool = False,
         async_save: bool = False,
     ):
+        joint_dynamics = True
+
         # Initialize target frames per second and corresponding time-steps
         self.fps = 60
         sim_dt_target = 0.01 if joint_dynamics else 0.001
@@ -71,7 +73,7 @@ class Example:
 
         # Pick model
         root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
-        which = 0
+        which = 4
         if which == 0:  # BDX (fixed pelvis)
             model_path = root_path + "BDX_fixed_pelvis.usda/BDX_fixed_pelvis_robopt.usda"
             ground_height = -0.34118753
