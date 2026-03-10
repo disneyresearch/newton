@@ -22,16 +22,16 @@ from warp.context import Devicelike
 
 import newton
 import newton.examples
-from newton._src.solvers.kamino.core.builder import ModelBuilderKamino
-from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
-from newton._src.solvers.kamino.linalg.linear import LinearSolverTypeToName as LinearSolverShorthand
-from newton._src.solvers.kamino.models.builders.utils import (
+from newton._src.solvers.kamino._src.core.builder import ModelBuilderKamino
+from newton._src.solvers.kamino._src.linalg.linear import LinearSolverTypeToName as LinearSolverShorthand
+from newton._src.solvers.kamino._src.models.builders.utils import (
     add_ground_box,
     make_homogeneous_builder,
 )
-from newton._src.solvers.kamino.utils import logger as msg
-from newton._src.solvers.kamino.utils.io.usd import USDImporter
-from newton._src.solvers.kamino.utils.sim import SimulationLogger, Simulator, SimulatorConfig, ViewerKamino
+from newton._src.solvers.kamino._src.utils import logger as msg
+from newton._src.solvers.kamino._src.utils.io.usd import USDImporter
+from newton._src.solvers.kamino._src.utils.sim import SimulationLogger, Simulator, ViewerKamino
+from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
 
 ###
 # Example class
@@ -120,6 +120,7 @@ class Example:
             load_drive_dynamics=joint_dynamics,
             load_static_geometry=True,
             source=model_path,
+            use_angular_drive_scaling=True,
         )
         msg.info("total mass: %f", self.builder.worlds[0].mass_total)
         msg.info("total diag inertia: %f", self.builder.worlds[0].inertia_total)
@@ -137,7 +138,7 @@ class Example:
             self.builder.gravity[w].enabled = gravity
 
         # Set solver config
-        config = SimulatorConfig()
+        config = Simulator.Config()
         config.dt = self.sim_dt
         config.solver.problem.alpha = 0.1
         config.solver.padmm.primal_tolerance = 1e-6
