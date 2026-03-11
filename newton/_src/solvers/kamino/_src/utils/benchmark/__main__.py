@@ -481,8 +481,8 @@ def run_throughput_profiling(args: argparse.Namespace, problem_idx: int, config_
         # Run data collection
         sim_config.collision_detector.max_contacts = 10 * num_worlds
         run_single_benchmark(
-            problem_idx=problem_idx,
-            config_idx=config_idx,
+            problem_idx=0,
+            config_idx=0,
             metrics=metrics,
             args=args,
             builder=builder_fn(num_worlds),
