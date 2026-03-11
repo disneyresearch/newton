@@ -69,6 +69,8 @@ def run_headless(example, progress: bool = True):
     num_worlds = example.sim.model.size.num_worlds
     admm_iteration_counts = np.zeros((example.max_steps, num_worlds), dtype=np.int32)
     admm_it = wp.zeros(dtype=wp.int32, device=example.device, shape=(num_worlds,))
+    if progress:
+        last_refresh = start_time
     for i in range(example.max_steps):
         with wp.ScopedTimer("Step", synchronize=True, use_nvtx=True, color="yellow", print=False, dict=timings):
             example.step_once()
@@ -81,7 +83,10 @@ def run_headless(example, progress: bool = True):
         )
         admm_iteration_counts[i, :] = admm_it.numpy()
         if progress:
-            print_progress_bar(i + 1, example.max_steps, start_time, prefix="Progress", suffix="")
+            curr_time = time.time()
+            if curr_time - last_refresh > 2e-2:
+                print_progress_bar(i + 1, example.max_steps, start_time, prefix="Progress", suffix="")
+                last_refresh = curr_time
     msg.notif("Finished headless run")
     print_statistics(timings["Step"], "Step time")
     print_statistics(admm_iteration_counts, "ADMM iterations")
@@ -120,8 +125,6 @@ def print_progress_bar(iteration, total, start_time, length=40, prefix="", suffi
         eta_str = "Calculating..."
         fps_str = "-- fps"
 
-    line_reset = " " * 120
-    sys.stdout.write(f"\r{line_reset}")
     sys.stdout.write(f"\r{prefix} |{bar}| {iteration}/{total} ETA: {eta_str} ({fps_str}) {suffix}")
     sys.stdout.flush()
 

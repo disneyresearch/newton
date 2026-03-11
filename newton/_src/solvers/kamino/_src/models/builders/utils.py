@@ -215,8 +215,6 @@ def print_progress_bar(iteration, total, length=40, prefix="", suffix=""):
     else:
         bar = "█" * filled_length + "-" * (length - filled_length)
 
-    line_reset = " " * 120
-    sys.stdout.write(f"\r{line_reset}")
     sys.stdout.write(f"\r{prefix} |{bar}| {iteration}/{total} {suffix}")
     sys.stdout.flush()
 
