@@ -228,15 +228,18 @@ class Example:
                 add_ground_box(self.builder, world_index=w, z_offset=ground_height)
 
         # Set gravity
-        gravity = True
+        gravity = False
         for w in range(self.builder.num_worlds):
             self.builder.gravity[w].enabled = gravity
 
         # Set joint armatures, and verify that correct gains were loaded from the USD file
         for joint in self.builder.joints:
             if joint.is_dynamic or joint.is_implicit_pd:
-                joint.a_j = [0.011]  # Set joint armature according to Dynamixel XH540-V150 specs
-                joint.b_j = [0.044]  # Set joint damping according to Dynamixel XH540-V150 specs
+                joint.a_j = [1e-5]  # [0.011]  # Set joint armature according to Dynamixel XH540-V150 specs
+                joint.b_j = [1e-5]  # [0.044]  # Set joint damping according to Dynamixel XH540-V150 specs
+                # joint.k_p_j[0] = 0.0
+                # joint.k_d_j[0] = 0.0
+                # continue
                 if "Body" in joint.name:
                     joint.k_p_j[0] = 150.0
                     joint.k_d_j[0] = 5.0
@@ -359,8 +362,8 @@ class Example:
                 )
 
         # Set the reference tracking generation & control callbacks into the simulator
-        self.sim.set_post_reset_callback(reset_jointspace_pid_control_callback)
-        self.sim.set_control_callback(compute_jointspace_pid_control_callback)
+        # self.sim.set_post_reset_callback(reset_jointspace_pid_control_callback)
+        # self.sim.set_control_callback(compute_jointspace_pid_control_callback)
 
         # Initialize the data logger
         self.logger: SimulationLogger | None = None
@@ -396,6 +399,11 @@ class Example:
             self.viewer.set_camera(
                 wp.vec3f(0.5 * np.sqrt(2) * camera_dist, 0.5 * np.sqrt(2) * camera_dist, camera_height), 0.0, -135.0
             )
+
+        self.joint_q_data = []
+        self.joint_q_ref_data = []
+        self.joint_dq_data = []
+        self.joint_dq_ref_data = []
 
         # Declare and initialize the optional computation graphs
         # NOTE: These are used for most efficient GPU runtime
@@ -460,6 +468,10 @@ class Example:
             wp.capture_launch(self.simulate_graph)
         else:
             self.simulate()
+        self.joint_q_data.append(self.sim.solver.data.joints.q_j.numpy())
+        self.joint_q_ref_data.append(self.sim.solver.data.joints.q_j_ref.numpy())
+        self.joint_dq_data.append(self.sim.solver.data.joints.dq_j.numpy())
+        self.joint_dq_ref_data.append(self.sim.solver.data.joints.dq_j_ref.numpy())
 
     def render(self):
         """Render the current frame."""
@@ -480,8 +492,14 @@ class Example:
             keep_frames: If True, keep PNG frames after video creation
         """
         # Plot the animation sequence references
-        animation_path = os.path.join(path, "animation_references.png") if path is not None else None
-        self.animation.plot(path=animation_path, show=show)
+        if False:
+            animation_path = os.path.join(path, "animation_references.png") if path is not None else None
+            self.animation.plot(path=animation_path, show=show)
+
+        np.save(os.path.join(path, "joint_q_data.npy"), np.array(self.joint_q_data))
+        np.save(os.path.join(path, "joint_q_ref_data.npy"), np.array(self.joint_q_ref_data))
+        np.save(os.path.join(path, "joint_dq_data.npy"), np.array(self.joint_dq_data))
+        np.save(os.path.join(path, "joint_dq_ref_data.npy"), np.array(self.joint_dq_ref_data))
 
         # Optionally plot the logged simulation data
         if self.logging:
@@ -615,7 +633,7 @@ if __name__ == "__main__":
         newton.examples.run(example, args)
 
     # Plot logged data after the viewer is closed
-    if args.logging or args.record:
+    if args.logging or args.record or True:
         OUTPUT_PLOT_PATH = os.path.join(get_examples_output_path(), "iron_man")
         os.makedirs(OUTPUT_PLOT_PATH, exist_ok=True)
         example.plot(path=OUTPUT_PLOT_PATH, show=args.show_plots)
