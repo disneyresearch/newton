@@ -73,7 +73,7 @@ class Example:
 
         # Pick model
         root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
-        which = 4
+        which = 0
         if which == 0:  # BDX (fixed pelvis)
             model_path = root_path + "BDX_fixed_pelvis.usda/BDX_fixed_pelvis_robopt.usda"
             ground_height = -0.34118753
@@ -131,7 +131,7 @@ class Example:
         # Add a static collision layer and geometry for the plane
         if ground:
             for w in range(num_worlds):
-                add_ground_box(self.builder, world_index=w, layer="world", z_offset=ground_height)
+                add_ground_box(self.builder, world_index=w, z_offset=ground_height)
 
         # Set gravity
         for w in range(self.builder.num_worlds):
@@ -345,7 +345,7 @@ if __name__ == "__main__":
         "--record",
         type=str,
         choices=["sync", "async"],
-        default="async",
+        default=None,
         help="Enable frame recording: 'sync' for synchronous, 'async' for asynchronous (non-blocking)",
     )
     parser.add_argument(
