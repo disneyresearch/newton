@@ -133,7 +133,7 @@ def make_benchmark_problem_dr_legs(
 ) -> ProblemConfig:
     # Set the path to the external USD assets
     asset_path = newton.utils.download_asset("disneyresearch")
-    asset_file = str(asset_path / "dr_legs/usd" / "dr_legs_with_meshes_and_boxes.usda")
+    asset_file = str(asset_path / "dr_legs/usd" / "dr_legs_with_boxes.usda")
 
     def builder_fn(num_worlds: int):
         # Create a model builder from the imported USD
@@ -161,11 +161,99 @@ def make_benchmark_problem_dr_legs(
         return builder
 
     # Set control configurations
-    control = ControlConfig(decimation=20, scale=5.0, disable_controller=True)
+    control = ControlConfig(decimation=20, scale=5.0, disable_controller=False)
     # Set the camera configuration for better visualization of the system
     camera = CameraConfig(
         position=(0.6, 0.6, 0.3),
         pitch=-10.0,
+        yaw=225.0,
+    )
+    return builder_fn, control, camera
+
+
+def make_benchmark_problem_olaf(
+    gravity: bool = True,
+    ground: bool = True,
+) -> ProblemConfig:
+    # Set the path to the external USD assets
+    model_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/Olaf/olaf_articulated.usda"
+
+    def builder_fn(num_worlds: int):
+        # Create a model builder from the imported USD
+        msg.notif("Constructing builder from imported USD ...")
+        importer = USDImporter()
+        builder: ModelBuilderKamino = make_homogeneous_builder(
+            num_worlds=num_worlds,
+            build_fn=importer.import_from,
+            load_static_geometry=True,
+            source=model_path,
+            load_drive_dynamics=True,
+            use_angular_drive_scaling=True,
+        )
+        # Offset the model to place it above the ground
+        # NOTE: The USD model is centered at the origin
+        offset = wp.transformf(0.0, 0.0, 0.265, 0.0, 0.0, 0.0, 1.0)
+        set_uniform_body_pose_offset(builder=builder, offset=offset)
+        # Add a static collision geometry for the plane
+        if ground:
+            for w in range(num_worlds):
+                add_ground_box(builder, world_index=w)
+        # Set gravity
+        for w in range(builder.num_worlds):
+            builder.gravity[w].enabled = gravity
+        return builder
+
+    # Set control configurations
+    control = ControlConfig(decimation=20, scale=150.0, disable_controller=False)
+    # Set the camera configuration for better visualization of the system
+    camera = CameraConfig(
+        position=(1.0, 1.0, 0.7),
+        pitch=-7.0,
+        yaw=225.0,
+    )
+    return builder_fn, control, camera
+
+
+def make_benchmark_problem_bdx_walking(
+    gravity: bool = True,
+    ground: bool = True,
+) -> ProblemConfig:
+    # Set the path to the external USD assets
+    model_path = (
+        "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/bdx/bipedal.usda"
+    )
+
+    def builder_fn(num_worlds: int):
+        # Create a model builder from the imported USD
+        msg.notif("Constructing builder from imported USD ...")
+        importer = USDImporter()
+        builder: ModelBuilderKamino = make_homogeneous_builder(
+            num_worlds=num_worlds,
+            build_fn=importer.import_from,
+            load_static_geometry=True,
+            source=model_path,
+            load_drive_dynamics=True,
+            use_angular_drive_scaling=True,
+        )
+        # Offset the model to place it above the ground
+        # NOTE: The USD model is centered at the origin
+        offset = wp.transformf(0.0, 0.0, 0.335, 0.0, 0.0, 0.0, 1.0)
+        set_uniform_body_pose_offset(builder=builder, offset=offset)
+        # Add a static collision geometry for the plane
+        if ground:
+            for w in range(num_worlds):
+                add_ground_box(builder, world_index=w)
+        # Set gravity
+        for w in range(builder.num_worlds):
+            builder.gravity[w].enabled = gravity
+        return builder
+
+    # Set control configurations
+    control = ControlConfig(decimation=20, scale=150.0, disable_controller=False)
+    # Set the camera configuration for better visualization of the system
+    camera = CameraConfig(
+        position=(1.0, 1.0, 0.7),
+        pitch=-7.0,
         yaw=225.0,
     )
     return builder_fn, control, camera
@@ -259,7 +347,7 @@ def make_benchmark_problem_ragdoll(
 
 BenchmarkProblemNameToConfigFn: dict[str, Callable[..., ProblemConfig]] = {
     "fourbar": make_benchmark_problem_fourbar,
-    "bdx": partial(make_benchmark_problem_ragdoll, which=0),
+    "bdx_ragdoll": partial(make_benchmark_problem_ragdoll, which=0),
     "misha": partial(make_benchmark_problem_ragdoll, which=1),
     "dr_legs": make_benchmark_problem_dr_legs,
     "gazelle": partial(make_benchmark_problem_ragdoll, which=2),
@@ -267,6 +355,8 @@ BenchmarkProblemNameToConfigFn: dict[str, Callable[..., ProblemConfig]] = {
     "louis": partial(make_benchmark_problem_ragdoll, which=4),
     "iron_man": partial(make_benchmark_problem_ragdoll, which=5),
     "a1000": partial(make_benchmark_problem_ragdoll, which=6),
+    "olaf": make_benchmark_problem_olaf,
+    "bdx": make_benchmark_problem_bdx_walking,
 }
 """
 Defines a mapping from benchmark problem names to their
