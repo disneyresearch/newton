@@ -21,7 +21,8 @@ simulating constrained multi-body systems for arbitrary mechanical assemblies.
 from __future__ import annotations
 
 import warnings
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Literal
 
 import warp as wp
 
@@ -38,16 +39,20 @@ from ..flags import SolverNotifyFlags
 from ..solver import SolverBase
 
 if TYPE_CHECKING:
-    from ._src.geometry.detector import CollisionDetector
-    from ._src.solver_kamino_impl import SolverKaminoImpl
+    from .config import (
+        CollisionDetectorConfig,
+        ConfigBase,
+        ConstrainedDynamicsConfig,
+        ConstraintStabilizationConfig,
+        ForwardKinematicsSolverConfig,
+        PADMMSolverConfig,
+    )
 
 ###
 # Module interface
 ###
 
-__all__ = [
-    "SolverKamino",
-]
+__all__ = ["SolverKamino"]
 
 
 ###
@@ -57,11 +62,19 @@ __all__ = [
 
 class SolverKamino(SolverBase):
     """
-    A physics solver for simulating constrained multi-body systems for arbitrary mechanical assemblies.
+    A physics solver for simulating constrained multi-body systems containing kinematic loops,
+    under-/overactuation, joint-limits, hard frictional contacts and restitutive impacts.
 
     This solver uses the Proximal-ADMM algorithm to solve the forward dynamics formulated
     as a Nonlinear Complementarity Problem (NCP) over the set of bilateral kinematic joint
     constraints and unilateral constraints that include joint-limits and contacts.
+
+    .. note::
+        Currently still in `Beta`, so we do not recommend using this solver for
+        production use cases yet, as we expect many things to change in future releases.
+        This includes both the public API and internal implementation; adding support for
+        more simulation features (e.g. joints, constraints, actuators), performance
+        optimizations, and bug fixes.
 
     References:
         - Tsounis, Vassilios, Ruben Grandia, and Moritz Bächer.
@@ -86,9 +99,8 @@ class SolverKamino(SolverBase):
 
     .. code-block:: python
 
-        contacts = ...
         config = newton.solvers.SolverKamino.Config()
-        solver = newton.solvers.SolverKamino(model, contacts, config)
+        solver = newton.solvers.SolverKamino(model, config)
 
         # simulation loop
         for i in range(100):
@@ -96,29 +108,292 @@ class SolverKamino(SolverBase):
             state_in, state_out = state_out, state_in
     """
 
-    # Class variables to cache the imported module
-    _kamino = None
+    @dataclass
+    class Config:
+        """
+        A container to hold all configurations of the :class:`SolverKamino` solver.
+        """
 
-    # Placeholder for the SolverKamino.Config class
-    # which is defined in _src/solver_kamino_impl.py
-    Config: type[SolverKaminoImpl.Config] | None = None
+        sparse_jacobian: bool = False
+        """
+        Flag to indicate whether the solver should use sparse data representations for the Jacobian.
+        """
+
+        sparse_dynamics: bool = False
+        """
+        Flag to indicate whether the solver should use sparse data representations for the dynamics.
+        """
+
+        use_collision_detector: bool = False
+        """
+        Flag to indicate whether the Kamino-provided collision detector should be used.
+        """
+
+        use_fk_solver: bool = False
+        """
+        Flag to indicate whether the Kamino-provided FK solver should be enabled.\n
+
+        The FK solver is used for computing consistent initial states given input
+        joint positions, joint velocities and optional base body poses and twists.
+
+        It is specifically designed to handle the presence of:
+        - kinematic loops
+        - passive joints
+        - over/under-actuation
+        """
+
+        collision_detector: CollisionDetectorConfig | None = None
+        """
+        Configurations for the collision detector.\n
+        See :class:`CollisionDetectorConfig` for more details.\n
+        If `None`, the default configuration will be used.
+        """
+
+        constraints: ConstraintStabilizationConfig | None = None
+        """
+        Configurations for the constraint stabilization parameters.\n
+        See :class:`ConstraintStabilizationConfig` for more details.\n
+        If `None`, default values will be used.
+        """
+
+        dynamics: ConstrainedDynamicsConfig | None = None
+        """
+        Configurations for the constrained dynamics problem.\n
+        See :class:`ConstrainedDynamicsConfig` for more details.\n
+        If `None`, default values will be used.
+        """
+
+        padmm: PADMMSolverConfig | None = None
+        """
+        Configurations for the dynamics solver.\n
+        See :class:`PADMMSolverConfig` for more details.\n
+        If `None`, default values will be used.
+        """
+
+        fk: ForwardKinematicsSolverConfig | None = None
+        """
+        Configurations for the forward kinematics solver.\n
+        See :class:`ForwardKinematicsSolverConfig` for more details.\n
+        If `None`, default values will be used.
+        """
+
+        rotation_correction: Literal["twopi", "continuous", "none"] = "twopi"
+        """
+        The rotation correction mode to use for rotational DoFs.\n
+        See :class:`JointCorrectionMode` for available options.
+        Defaults to `twopi`.
+        """
+
+        integrator: Literal["euler", "moreau"] = "euler"
+        """
+        The time-integrator to use for state integration.\n
+        See available options in the `integrators` module.\n
+        Defaults to `"euler"`.
+        """
+
+        angular_velocity_damping: float = 0.0
+        """
+        A damping factor applied to the angular velocity of bodies during state integration.\n
+        This can help stabilize simulations with large time steps or high angular velocities.\n
+        Defaults to `0.0` (i.e. no damping).
+        """
+
+        collect_solver_info: bool = False
+        """
+        Enables/disables collection of solver convergence and performance info at each simulation step.\n
+        Enabling this option as it will significantly increase the runtime of the solver.\n
+        Defaults to `False`.
+        """
+
+        compute_solution_metrics: bool = False
+        """
+        Enables/disables computation of solution metrics at each simulation step.\n
+        Enabling this option as it will significantly increase the runtime of the solver.\n
+        Defaults to `False`.
+        """
+
+        @staticmethod
+        def register_custom_attributes(builder: ModelBuilder) -> None:
+            """
+            Register custom attributes for the :class:`SolverKamino.Config` configurations.
+
+            Note: Currently, not all configurations are registered as custom attributes,
+            as only those supported by the Kamino USD scene API have been included. More
+            will be added in the future as latter is being developed.
+
+            Args:
+                builder: The model builder instance with which to register the custom attributes.
+            """
+            # Import here to avoid module-level imports and circular dependencies
+            from . import config  # noqa: PLC0415
+            from ._src.core.joints import JointCorrectionMode  # noqa: PLC0415
+
+            # Register KaminoSceneAPI custom attributes for each sub-configuration container
+            config.ForwardKinematicsSolverConfig.register_custom_attributes(builder)
+            config.ConstraintStabilizationConfig.register_custom_attributes(builder)
+            config.ConstrainedDynamicsConfig.register_custom_attributes(builder)
+            config.CollisionDetectorConfig.register_custom_attributes(builder)
+            config.PADMMSolverConfig.register_custom_attributes(builder)
+
+            # Register KaminoSceneAPI custom attributes for each individual solver-level configurations
+            builder.add_custom_attribute(
+                ModelBuilder.CustomAttribute(
+                    name="joint_correction",
+                    frequency=Model.AttributeFrequency.ONCE,
+                    assignment=Model.AttributeAssignment.MODEL,
+                    dtype=str,
+                    default="twopi",
+                    namespace="kamino",
+                    usd_attribute_name="newton:kamino:jointCorrection",
+                    usd_value_transformer=JointCorrectionMode.parse_usd_attribute,
+                )
+            )
+
+        @staticmethod
+        def from_model(model: Model, **kwargs: dict[str, Any]) -> SolverKamino.Config:
+            """
+            Creates a configuration container by attempting to parse
+            custom attributes from a :class:`Model` if available.
+
+            Note: If the model was imported from USD and contains custom attributes defined
+            by the KaminoSceneAPI, those attributes will be parsed and used to populate
+            the configuration container. Additionally, any sub-configurations that are
+            provided as keyword arguments will also be used to populate the corresponding
+            sections of the configuration, allowing for a combination of model-imported
+            and explicit user-provided configurations. If certain configurations are not
+            provided either via the model's custom attributes or as keyword arguments,
+            then default values will be used.
+
+            Args:
+                model: The Newton model from which to parse configurations.
+            """
+            # Import here to avoid module-level imports and circular dependencies
+            from . import config  # noqa: PLC0415
+
+            # Create a base config with default values and
+            # user-provided provided kwarg overrides
+            cfg = SolverKamino.Config(**kwargs)
+
+            # Parse solver-specific attributes imported from USD
+            kamino_attrs = getattr(model, "kamino", None)
+            if kamino_attrs is not None:
+                if hasattr(kamino_attrs, "joint_correction"):
+                    cfg.rotation_correction = kamino_attrs.joint_correction[0]
+
+            # Parse sub-configurations from the provided kwargs, if available, otherwise use defaults
+            subconfigs: dict[str, ConfigBase] = {
+                "collision_detector": config.CollisionDetectorConfig,
+                "constraints": config.ConstraintStabilizationConfig,
+                "dynamics": config.ConstrainedDynamicsConfig,
+                "padmm": config.PADMMSolverConfig,
+                "fk": config.ForwardKinematicsSolverConfig,
+            }
+            for attr_name, config_cls in subconfigs.items():
+                nested_config = kwargs.get(attr_name, None)
+                nested_kwargs = nested_config.__dict__ if nested_config is not None else {}
+                setattr(cfg, attr_name, config_cls.from_model(model, **nested_kwargs))
+
+            # Return the fully constructed config with sub-configurations
+            # parsed from the model's custom attributes if available,
+            # otherwise using defaults or provided kwargs.
+            return cfg
+
+        @override
+        def validate(self) -> None:
+            """
+            Validates the current values held by the :class:`SolverKamino.Config` instance.
+            """
+            # Import here to avoid module-level imports and circular dependencies
+            from ._src.core.joints import JointCorrectionMode  # noqa: PLC0415
+
+            # Ensure that the sparsity settings are compatible with each other
+            if self.sparse_dynamics and not self.sparse_jacobian:
+                raise ValueError(
+                    "Sparsity setting mismatch: `sparse_dynamics` solver "
+                    "option requires that `sparse_jacobian` is set to `True`."
+                )
+
+            # Ensure that all mandatory configurations are not None.
+            if self.constraints is None:
+                raise ValueError("Constraint stabilization config cannot be None.")
+            elif self.dynamics is None:
+                raise ValueError("Constrained dynamics config cannot be None.")
+            elif self.padmm is None:
+                raise ValueError("PADMM solver config cannot be None.")
+
+            # Validate specialized sub-configurations
+            # using their own built-in validations
+            if self.collision_detector is not None:
+                self.collision_detector.validate()
+            if self.fk is not None:
+                self.fk.validate()
+            self.constraints.validate()
+            self.dynamics.validate()
+            self.padmm.validate()
+
+            # Conversion to JointCorrectionMode will raise an error if the input string is invalid.
+            JointCorrectionMode.from_string(self.rotation_correction)
+
+            # Ensure the integrator choice is valid
+            supported_integrators = {"euler", "moreau"}
+            if self.integrator not in supported_integrators:
+                raise ValueError(f"Invalid integrator: {self.integrator}. Must be one of {supported_integrators}.")
+
+            # Ensure the angular velocity damping factor is non-negative
+            if self.angular_velocity_damping < 0.0 or self.angular_velocity_damping > 1.0:
+                raise ValueError(
+                    f"Invalid angular velocity damping factor: {self.angular_velocity_damping}. "
+                    "Must be in the range [0.0, 1.0]."
+                )
+
+        @override
+        def __post_init__(self):
+            """
+            Post-initialization to default-initialize empty configurations and validate those specified by the user.
+            """
+            # Import here to avoid module-level imports and circular dependencies
+            from . import config  # noqa: PLC0415
+
+            # Default-initialize any sub-configurations that were not explicitly provided by the user
+            if self.collision_detector is None and self.use_collision_detector:
+                self.collision_detector = config.CollisionDetectorConfig()
+            if self.fk is None and self.use_fk_solver:
+                self.fk = config.ForwardKinematicsSolverConfig()
+            if self.constraints is None:
+                self.constraints = config.ConstraintStabilizationConfig()
+            if self.dynamics is None:
+                self.dynamics = config.ConstrainedDynamicsConfig()
+            if self.padmm is None:
+                self.padmm = config.PADMMSolverConfig()
+
+            # Validate the config values after all default-initialization is done
+            # to ensure that any inter-dependent parameters are properly checked.
+            self.validate()
+
+    _kamino = None
+    """
+    Class variable storing the imported Kamino module.\n
+    The module is imported and cached on the first instantiation of
+    the solver to avoid import overhead if the solver is not used.
+    """
 
     def __init__(
         self,
         model: Model,
-        solver_config: SolverKaminoImpl.Config | None = None,
-        collision_detector_config: CollisionDetector.Config | None = None,
+        config: Config | None = None,
     ):
         """
         Constructs a Kamino solver for the given model and optional configurations.
 
         Args:
-            model: The Newton model to simulate.
-            solver_config: Configuration for the Kamino solver.
-                If ``None``, a default configuration is created by parsing the Newton model's
-                custom attributes (e.g. from USD) using :meth:`SolverKamino.Config.from_model`.
-            collision_detector_config: Configuration for the internal collision detector.
-                If ``None``, the default configuration is used.
+            model:
+                The Newton model for which to create the Kamino solver instance.
+            config:
+                Explicit user-provided configurations for the Kamino solver.\n
+                If `None`, configurations will be parsed from the Newton model's
+                custom attributes using :meth:`SolverKamino.Config.from_model`,
+                e.g. to be loaded from USD assets. If that also fails, then
+                default configurations will be used.
         """
         # Initialize the base solver
         super().__init__(model=model)
@@ -130,32 +405,45 @@ class SolverKamino(SolverBase):
         # Validate that the model does not contain unsupported components
         self._validate_model_compatibility(model)
 
+        # Cache configurations; either from the user-provided config or from the model's custom attributes
+        # NOTE: `Config.from_model` will default-initialize if no relevant custom attributes were
+        # found on the model, so `self._config` will always be fully initialized after this step.
+        if config is None:
+            config = self.Config.from_model(model)
+        self._config = config
+
         # Create a Kamino model from the Newton model
         self._model_kamino = self._kamino.ModelKamino.from_newton(model)
 
-        # Create a collision detector
-        self._collision_detector_kamino = self._kamino.CollisionDetector(
-            model=self._model_kamino,
-            config=collision_detector_config,
-        )
+        # Create a collision detector if enabled in the config, otherwise
+        # set to `None` to disable internal collision detection in Kamino
+        self._collision_detector_kamino = None
+        if self._config.use_collision_detector:
+            self._collision_detector_kamino = self._kamino.CollisionDetector(
+                model=self._model_kamino,
+                config=self._config.collision_detector,
+            )
 
         # Capture a reference to the contacts container
-        self._contacts_kamino = self._collision_detector_kamino.contacts
-
-        # Create solver config if none is provided. This will also parse any solver-specific
-        # attributes imported from USD.
-        if solver_config is None:
-            solver_config = self.Config.from_model(model)
+        self._contacts_kamino = None
+        if self._collision_detector_kamino is not None:
+            self._contacts_kamino = self._collision_detector_kamino.contacts
+        else:
+            # If collision detector is disabled allocate contacts manually
+            # TODO: We need to fix this logic to properly handle the case where the collision
+            # detector is disabled but contacts are still provided by Newton's collision pipeline.
+            if self.model.rigid_contact_max == 0:
+                world_max_contacts = self._model_kamino.geoms.world_minimum_contacts
+            else:
+                world_max_contacts = [model.rigid_contact_max // self.model.world_count] * self.model.world_count
+            self._contacts_kamino = self._kamino.ContactsKamino(capacity=world_max_contacts, device=self.model.device)
 
         # Initialize the internal Kamino solver
         self._solver_kamino = self._kamino.SolverKaminoImpl(
             model=self._model_kamino,
             contacts=self._contacts_kamino,
-            config=solver_config,
+            config=self._config,
         )
-
-        # Reference to the latest state from the latest step output, used by update_contacts()
-        self._state_p: State | None = None
 
     def reset(
         self,
@@ -205,7 +493,12 @@ class SolverKamino(SolverBase):
             base_q = base_q_com
 
         # TODO: fix brittle in-place update of arrays after conversion
+        # Create a zer-copy view of the input state_out as a StateKamino
+        # to interface with the Kamino solver's reset operation
         state_out_kamino = self._kamino.StateKamino.from_newton(self._model_kamino.size, self.model, state_out)
+
+        # Execute the reset operation of the Kamino solver,
+        # to write the reset state to `state_out_kamino`
         self._solver_kamino.reset(
             state_out=state_out_kamino,
             world_mask=world_mask,
@@ -227,7 +520,7 @@ class SolverKamino(SolverBase):
         )
 
     @override
-    def step(self, state_in: State, state_out: State, control: Control, contacts: Contacts, dt: float):
+    def step(self, state_in: State, state_out: State, control: Control | None, contacts: Contacts | None, dt: float):
         """
         Simulate the model for a given time step using the given control input.
 
@@ -246,12 +539,16 @@ class SolverKamino(SolverBase):
                 pipeline, or ``None`` to use Kamino's internal collision detector.
             dt: The time step (typically in seconds).
         """
-        # Interface the input state and control
-        # containers to Kamino's equivalents
+        # Interface the input state containers to Kamino's equivalents
         # NOTE: These should produce zero-copy views/references
         # to the arrays of the source Newton containers.
         state_in_kamino = self._kamino.StateKamino.from_newton(self._model_kamino.size, self.model, state_in)
         state_out_kamino = self._kamino.StateKamino.from_newton(self._model_kamino.size, self.model, state_out)
+
+        # Handle the control input, defaulting to the model's
+        # internal control arrays if None is provided.
+        if control is None:
+            control = self.model.control(clone_variables=False)
         control_kamino = self._kamino.ControlKamino.from_newton(control)
 
         # If contacts are provided, use them directly, bypassing Kamino's collision detector
@@ -292,10 +589,6 @@ class SolverKamino(SolverBase):
             body_q_com=state_out_kamino.q_i,
             body_q=state_out_kamino.q_i,
         )
-
-        # Keep a reference for update_contacts() which needs body_q to
-        # transform world-space contact positions to body-local frame.
-        self._state_p = state_out
 
     @override
     def notify_model_changed(self, flags: int):
@@ -345,46 +638,50 @@ class SolverKamino(SolverBase):
             )
 
     @override
-    def update_contacts(self, contacts: Contacts, state: State | None = None) -> None:
+    def update_contacts(self, contacts: Contacts, state: State) -> None:
         """
         Converts Kamino contacts to Newton's Contacts format.
 
         Args:
             contacts: The Newton Contacts object to populate.
-            state: Optional simulation state providing ``body_q`` for converting
-                world-space contact positions to body-local frame. Falls back to
-                the last ``state_out`` from :meth:`step` if not provided.
+            state: Simulation state providing ``body_q`` for converting
+                world-space contact positions to body-local frame.
         """
-        # Determine the source state to use for contact conversion
-        if state is not None:
-            _state = state
-        elif self._state_p is not None:
-            _state = self._state_p
-        # Skip contact conversion if no state is provided and no previous state is available
-        else:
-            self._kamino.msg.warning(
-                "SolverKamino.update_contacts: no state provided and "
-                "no previous state available, cannot convert contacts"
-            )
+        # Ensure the containers are not None and of the correct shape
+        if contacts is None:
+            raise ValueError("contacts cannot be None when calling SolverKamino.update_contacts")
+        elif not isinstance(contacts, Contacts):
+            raise TypeError(f"contacts must be of type Contacts, got {type(contacts)}")
+        if state is None:
+            raise ValueError("state cannot be None when calling SolverKamino.update_contacts")
+        elif not isinstance(state, State):
+            raise TypeError(f"state must be of type State, got {type(state)}")
+
+        # Skip the conversion if contacts have not been allocated
+        if self._contacts_kamino is None or self._contacts_kamino._data.model_max_contacts_host == 0:
             return
 
-        # Convert Kamino's internal contact representation to Newton's format
-        self._kamino.convert_contacts_kamino_to_newton(self.model, _state, self._contacts_kamino, contacts)
+        # Ensure the output contacts containers has sufficient size to hold the contact data from Kamino
+        if self._contacts_kamino._data.model_max_contacts_host > contacts.rigid_contact_max:
+            raise ValueError(
+                f"Contacts container has insufficient capacity for Kamino contacts: "
+                f"model_max_contacts={self._contacts_kamino._data.model_max_contacts_host} > "
+                f"contacts.rigid_contact_max={contacts.rigid_contact_max}"
+            )
+
+        # If all checks pass, proceed to convert contacts from Kamino to Newton format
+        self._kamino.convert_contacts_kamino_to_newton(self.model, state, self._contacts_kamino, contacts)
 
     @override
-    @classmethod
-    def register_custom_attributes(cls, builder: ModelBuilder) -> None:
+    @staticmethod
+    def register_custom_attributes(builder: ModelBuilder) -> None:
         """
         Register custom attributes for SolverKamino.
 
         Args:
             builder: The model builder to register the custom attributes to.
         """
-        # Ensure Kamino dependencies are imported so that any custom attributes defined
-        if cls._kamino is None:
-            cls._import_kamino()
-
-        # State attributes
+        # Register State attributes
         builder.add_custom_attribute(
             ModelBuilder.CustomAttribute(
                 name="body_f_total",
@@ -414,7 +711,7 @@ class SolverKamino(SolverBase):
         )
 
         # Register KaminoSceneAPI attributes so the USD importer will store them on the model
-        cls.Config.register_custom_attributes(builder)
+        SolverKamino.Config.register_custom_attributes(builder)
 
     ###
     # Internals
@@ -433,7 +730,7 @@ class SolverKamino(SolverBase):
                     from . import _src as kamino  # noqa: PLC0415
 
                     cls._kamino = kamino
-                    cls.Config = kamino.SolverKaminoImpl.Config
+
             except ImportError as e:
                 raise ImportError("Kamino backend not found.") from e
 

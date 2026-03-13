@@ -18,28 +18,10 @@ Kamino: A Newton physics solver for simulating arbitrary mechanical assemblies, 
 constrained rigid multi-body systems) with kinematic loops and under-/overactuation.
 """
 
-import sys
-
 from .solver_kamino import SolverKamino
 
 ###
 # Kamino API
 ###
 
-__all__ = [
-    "SolverKamino",
-]
-
-
-# Fix rich console output on Windows
-if sys.platform == "win32":
-    import ctypes
-
-    kernel32 = ctypes.windll.kernel32
-    handle = kernel32.GetStdHandle(-11)  # STD_OUTPUT_HANDLE
-
-    mode = ctypes.c_uint()
-    kernel32.GetConsoleMode(handle, ctypes.byref(mode))
-
-    mode.value |= 0x0004  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
-    kernel32.SetConsoleMode(handle, mode)
+__all__ = ["SolverKamino"]
