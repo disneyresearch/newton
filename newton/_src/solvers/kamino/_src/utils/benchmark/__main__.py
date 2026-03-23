@@ -477,9 +477,8 @@ if __name__ == "__main__":
     # If the benchmark mode is not "import", first execute the
     # benchmark and then produce output from the collected data
     if args.mode != "import":
-        # metrics, export_dir = benchmark_run(args)
-        # benchmark_output(metrics=metrics, export_dir=export_dir)
-        run_throughput_profiling(args, problem_idx=3, config_idx=5)
+        metrics, export_dir = benchmark_run(args)
+        benchmark_output(metrics=metrics, export_dir=export_dir)
     else:
         if args.import_path is not None:
             msg.notif(f"Loading benchmark data from specified import path '{args.import_path}'.")

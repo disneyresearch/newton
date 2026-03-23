@@ -99,7 +99,6 @@ class BenchmarkSim:
                 builder=self.builder,
                 simulator=self.sim,
             )
-            self.viewer._paused = True
             if hasattr(self.viewer, "set_camera") and camera is not None:
                 self.viewer.set_camera(wp.vec3(*camera.position), camera.pitch, camera.yaw)
 
@@ -292,15 +291,15 @@ def estimate_max_num_worlds(
     cost_per_world = (memory_10_worlds - memory_1_world) / (10 - 1)
     constant_cost = memory_1_world - 1 * cost_per_world
 
-    # Estimate maximal number of worlds (so as to consume 95% of the free memory)
-    memory_max = 0.95 * device.free_memory
+    # Estimate maximal number of worlds (so as to consume 90% of the free memory)
+    memory_max = 0.90 * device.free_memory
     num_worlds_max = int((memory_max - constant_cost) / cost_per_world)
 
     msg.notif(
         f"Memory consumption for 1 world: {_fmt_bytes(memory_1_world)}; for 10 worlds: {_fmt_bytes(memory_10_worlds)}"
     )
     msg.notif(f"Estimated constant cost: {_fmt_bytes(constant_cost)}, per-world cost: {_fmt_bytes(cost_per_world)}")
-    msg.notif(f"Total free memory (with 5% margin): {_fmt_bytes(memory_max)}, estimated max worlds: {num_worlds_max}")
+    msg.notif(f"Total free memory (with 10% margin): {_fmt_bytes(memory_max)}, estimated max worlds: {num_worlds_max}")
 
     return num_worlds_max
 
