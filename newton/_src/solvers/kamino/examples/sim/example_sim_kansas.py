@@ -289,9 +289,9 @@ class Example:
         config.solver.sparse_jacobian = True
         config.solver.sparse_dynamics = True
         config.solver.integrator = "euler"  # Select from {"euler", "moreau"}
-        config.solver.problem.alpha = 0.4
-        config.solver.problem.beta = 0.011
-        config.solver.problem.gamma = 0.05
+        config.solver.constraints.alpha = 0.4
+        config.solver.constraints.beta = 0.011
+        config.solver.constraints.gamma = 0.05
         config.solver.padmm.primal_tolerance = 1e-4
         config.solver.padmm.dual_tolerance = 1e-4
         config.solver.padmm.compl_tolerance = 1e-4
@@ -311,7 +311,7 @@ class Example:
         config.solver.avoid_graph_conditionals = avoid_graph_conditionals
         config.solver.angular_velocity_damping = 0.0
 
-        self.record_joint_q = True
+        self.record_joint_q = False
         if self.record_joint_q:
             self.joint_q_data = []
             self.joint_q_ref_data = []
@@ -543,7 +543,7 @@ class Example:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Kansas simulation example")
     parser.add_argument("--device", type=str, default=None, help="The compute device to use")
-    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=True, help="Run in headless mode")
+    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=False, help="Run in headless mode")
     parser.add_argument("--num-worlds", type=int, default=1, help="Number of worlds to simulate in parallel")
     parser.add_argument("--num-steps", type=int, default=30, help="Number of steps for headless mode")
     parser.add_argument(

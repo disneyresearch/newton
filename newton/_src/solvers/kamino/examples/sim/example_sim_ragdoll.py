@@ -140,7 +140,7 @@ class Example:
         # Set solver config
         config = Simulator.Config()
         config.dt = self.sim_dt
-        config.solver.problem.alpha = 0.1
+        config.solver.constraints.alpha = 0.1
         config.solver.padmm.primal_tolerance = 1e-6
         config.solver.padmm.dual_tolerance = 1e-6
         config.solver.padmm.compl_tolerance = 1e-6
