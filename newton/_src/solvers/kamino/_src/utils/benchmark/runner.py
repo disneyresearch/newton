@@ -60,7 +60,7 @@ class BenchmarkSim:
 
         # Override the default compute_metrics toggle in the
         # simulator config based on the benchmark configuration
-        config.solver.compute_metrics = physics_metrics
+        config.solver.compute_solution_metrics = physics_metrics
 
         # Create a simulator
         msg.info("Building the simulator...")

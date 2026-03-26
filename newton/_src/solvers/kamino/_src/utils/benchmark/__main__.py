@@ -329,7 +329,7 @@ def benchmark_run(args: argparse.Namespace):
             # Construct simulator configurations based on the solver
             # configurations for the current benchmark configuration
             sim_config = Simulator.Config(dt=args.dt, solver=config)
-            sim_config.solver.enable_fk_solver = False
+            sim_config.solver.use_fk_solver = False
             sim_config.collision_detector.max_contacts = 10 * builder.num_worlds
 
             # Execute the benchmark for the current problem and settings
