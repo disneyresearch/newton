@@ -20,6 +20,7 @@ KAMINO: Constrained Rigid Multi-Body Model Builder
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterable
 
 import numpy as np
 import warp as wp
@@ -225,16 +226,31 @@ class ModelBuilderKamino:
         return self._bodies
 
     @property
+    def all_bodies(self) -> Iterable[RigidBodyDescriptor]:
+        """Returns the collection of all body descriptors contained in the model."""
+        return (body for bodies in self._bodies for body in bodies)
+
+    @property
     def joints(self) -> list[list[JointDescriptor]]:
         """Returns the list of joint descriptors contained in the model,
         indexed first by world and then by joint."""
         return self._joints
 
     @property
+    def all_joints(self) -> Iterable[JointDescriptor]:
+        """Returns the collection of all joint descriptors contained in the model."""
+        return (joint for joints in self._joints for joint in joints)
+
+    @property
     def geoms(self) -> list[list[GeometryDescriptor]]:
         """Returns the list of lists of geometry descriptors contained in the model,
         indexed first by world and then by geometry."""
         return self._geoms
+
+    @property
+    def all_geoms(self) -> Iterable[GeometryDescriptor]:
+        """Returns the collection of all geometry descriptors contained in the model."""
+        return (geom for geoms in self._geoms for geom in geoms)
 
     @property
     def shapes(self) -> dict[str, ShapeDescriptorType]:
@@ -615,21 +631,7 @@ class ModelBuilderKamino:
         assert geom.shape is not None
 
         # Create a copy of the descriptor without the shape (stored separately)
-        _geom = GeometryDescriptor(
-            name=geom.name,
-            uid=geom.uid,
-            body=geom.body,
-            shape=None,
-            offset=geom.offset,
-            material=geom.material,
-            group=geom.group,
-            collides=geom.collides,
-            max_contacts=geom.max_contacts,
-            gap=geom.gap,
-            margin=geom.margin,
-            mid=geom.mid,
-            flags=geom.flags,
-        )
+        _geom = GeometryDescriptor.copy_without_shape(geom)
 
         # Check if the world index is valid
         world = self._check_world_index(world_index)
@@ -856,8 +858,8 @@ class ModelBuilderKamino:
             world.set_base_body(body_key)
             return
         elif isinstance(body_key, str):
-            for body in (b for bodies in self.bodies for b in bodies):
-                if body.wid == world_index and body.name == body_key:
+            for body in self.bodies[world_index]:
+                if body.name == body_key:
                     world.set_base_body(body.bid)
                     return
         raise ValueError(f"Failed to identify the base body in world `{world_index}` given key `{body_key}`.")
@@ -880,8 +882,8 @@ class ModelBuilderKamino:
             world.set_base_joint(joint_key)
             return
         elif isinstance(joint_key, str):
-            for joint in (joint_ for joints in self.joints for joint_ in joints):
-                if joint.wid == world_index and joint.name == joint_key:
+            for joint in self.joints[world_index]:
+                if joint.name == joint_key:
                     world.set_base_joint(joint.jid)
                     return
         raise ValueError(f"Failed to identify the base joint in world `{world_index}` given key `{joint_key}`.")
@@ -1120,7 +1122,7 @@ class ModelBuilderKamino:
 
         # A helper function to collect model bodies data
         def collect_body_model_data():
-            for body in (b for bodies in self._bodies for b in bodies):
+            for body in self.all_bodies:
                 bodies_label.append(body.name)
                 bodies_wid.append(body.wid)
                 bodies_bid.append(body.bid)
@@ -1134,7 +1136,7 @@ class ModelBuilderKamino:
 
         # A helper function to collect model joints data
         def collect_joint_model_data():
-            for joint in (j for joints in self._joints for j in joints):
+            for joint in self.all_joints:
                 world_bio = self._worlds[joint.wid].bodies_idx_offset
                 joints_label.append(joint.name)
                 joints_wid.append(joint.wid)
@@ -1182,7 +1184,7 @@ class ModelBuilderKamino:
                 # Otherwise, append a null (i.e. zero-valued) pointer
                 else:
                     shape_ptrs[uid] = 0
-            for geom in (g for geoms in self._geoms for g in geoms):
+            for geom in self.all_geoms:
                 shape = self._shapes[geom.uid]
                 geoms_label.append(geom.name)
                 geoms_wid.append(geom.wid)
@@ -1217,7 +1219,7 @@ class ModelBuilderKamino:
         collect_material_pairs_model_data()
 
         # Post-processing of reference coords of FREE joints to match body frames
-        for joint in (j for joints in self._joints for j in joints):
+        for joint in self.all_joints:
             if joint.dof_type == JointDoFType.FREE:
                 body = self._bodies[joint.wid][joint.bid_F]
                 qj_start = joint.coords_offset + self._worlds[joint.wid].joint_coords_idx_offset
@@ -1285,7 +1287,7 @@ class ModelBuilderKamino:
 
         # Generate the lists of collidable and excluded geometry pairs for the entire model
         model_collidable_pairs, collidable_pairs_offset = self.make_collision_candidate_pairs()
-        model_excluded_pairs = self.make_collision_excluded_pairs()
+        model_excluded_pairs, _ = self.make_collision_excluded_pairs()
 
         # Retrieve the number of collidable geoms for each world and
         # for the entire model based on the generated candidate pairs
@@ -1501,14 +1503,27 @@ class ModelBuilderKamino:
 
         # Initialize the lists to store the collision candidate pairs and their properties of each world
         model_candidate_pairs = []
-        first_candidate_pair_id = []
+        candidate_pairs_offset = []
 
         # Iterate over each world and construct the collision geometry pairs info
         ncg_offset = 0
         for wid in range(nw):
+            # Precompute body adjacency matrix for this world.
+            # If we allow neighbor collisions, adjacent bodies are only bodies connected by a fixed joint.
+            # Otherwise, they are all bodies connected by a non-free joint.
+            # Note: for convenience we shift body indices by 1 to account for the -1 body of unary joints
+            num_bodies = self.worlds[wid].num_bodies
+            adjacent_bodies = np.zeros((num_bodies + 1, num_bodies + 1), dtype=np.int32)
+            for joint in self.joints[wid]:
+                if joint.dof_type == JointDoFType.FREE:
+                    continue
+                if not allow_neighbors or joint.dof_type == JointDoFType.FIXED:
+                    adjacent_bodies[joint.bid_B + 1, joint.bid_F + 1] = 1
+                    adjacent_bodies[joint.bid_F + 1, joint.bid_B + 1] = 1
+
             # Initialize the lists to store the collision candidate pairs and their properties
             world_candidate_pairs = []
-            first_candidate_pair_id.append(len(model_candidate_pairs))
+            candidate_pairs_offset.append(len(model_candidate_pairs))
 
             # Iterate over each gid pair and filtering out pairs not viable for collision detection
             # NOTE: k=1 skips diagonal entries to exclude self-collisions
@@ -1539,29 +1554,15 @@ class ModelBuilderKamino:
                 if is_self_collision or not are_collidable:
                     continue
 
-                # 5. Check for neighbor collision for fixed and DoF joints
-                are_fixed_neighbors = False
-                are_dof_neighbors = False
-                for joint in self.joints[wid]:
-                    if (joint.bid_B == bid1 and joint.bid_F == bid2) or (joint.bid_B == bid2 and joint.bid_F == bid1):
-                        if joint.dof_type == JointDoFType.FIXED:
-                            are_fixed_neighbors = True
-                        elif joint.bid_B < 0:
-                            pass
-                        else:
-                            are_dof_neighbors = True
-                        break
-
-                # Skip this pair if they are fixed-joint neighbors, or are DoF
-                # neighbor collisions and self-collisions are not allowed
-                if ((not allow_neighbors) and are_dof_neighbors) or are_fixed_neighbors:
+                # 5. and 6. Check for neighbor collision for fixed and DoF joints
+                if adjacent_bodies[bid1 + 1, bid2 + 1]:
                     continue
 
                 # Append the geometry pair to the list of world collision candidates
                 world_candidate_pairs.append((min(gid1, gid2), max(gid1, gid2)))
 
-            # Sort the excluded pairs list for efficient lookup
-            # on the device if there are any pairs to exclude
+            # Sort the candidate pairs list for efficient lookup
+            # on the device if there are any candidate pairs
             if len(world_candidate_pairs) > 0:
                 world_candidate_pairs.sort()
 
@@ -1571,12 +1572,12 @@ class ModelBuilderKamino:
             # Update the geometry index offset for the next world
             ncg_offset += ncg[wid]
 
-        first_candidate_pair_id.append(len(model_candidate_pairs))
+        candidate_pairs_offset.append(len(model_candidate_pairs))
 
         # Return the model total candidate pairs
-        return model_candidate_pairs, first_candidate_pair_id
+        return model_candidate_pairs, candidate_pairs_offset
 
-    def make_collision_excluded_pairs(self, allow_neighbors: bool = False) -> list[tuple[int, int]]:
+    def make_collision_excluded_pairs(self, allow_neighbors: bool = False) -> tuple[list[tuple[int, int]], list[int]]:
         """
         Builds a sorted array of shape pairs that the NXN/SAP broadphase should exclude.
 
@@ -1591,22 +1592,31 @@ class ModelBuilderKamino:
                 bodies that are neighbors via joints with DoF.
 
         Returns:
-            A sorted list of geom index pairs (gid1, gid2) that should be excluded from collision detection.
+            model_excluded_pairs: A sorted list of geom index pairs (gid1, gid2) that should be
+                excluded from collision detection.
+            excluded_pairs_offset: A list of per-world offsets into model_excluded_pairs (with one
+                extra entry giving the total length of model_excluded_pairs)
         """
 
         model_excluded_pairs: list[tuple[int, int]] = []
+        excluded_pairs_offset = []
         ncg_offset = 0
         for wid in range(self.num_worlds):
-            # Precompute body adjacency matrix for this world
+            # Precompute body adjacency matrix for this world.
+            # If we allow neighbor collisions, adjacent bodies are only bodies connected by a fixed joint.
+            # Otherwise, they are all bodies connected by a non-free joint.
             # Note: for convenience we shift body indices by 1 to account for the -1 body of unary joints
             num_bodies = self.worlds[wid].num_bodies
             adjacent_bodies = np.zeros((num_bodies + 1, num_bodies + 1), dtype=np.int32)
             for joint in self.joints[wid]:
                 if joint.dof_type == JointDoFType.FREE:
                     continue
-                adjacent_bodies[joint.bid_B + 1, joint.bid_F + 1] = 1
-                adjacent_bodies[joint.bid_F + 1, joint.bid_B + 1] = 1
+                if not allow_neighbors or joint.dof_type == JointDoFType.FIXED:
+                    adjacent_bodies[joint.bid_B + 1, joint.bid_F + 1] = 1
+                    adjacent_bodies[joint.bid_F + 1, joint.bid_B + 1] = 1
 
+            world_excluded_pairs = []
+            excluded_pairs_offset.append(len(model_excluded_pairs))
             ncg = self.worlds[wid].num_geoms
             for idx1 in range(ncg):
                 gid1 = idx1 + ncg_offset
@@ -1624,28 +1634,33 @@ class ModelBuilderKamino:
 
                     # Same-body collision
                     if geom1.body == geom2.body:
-                        model_excluded_pairs.append(candidate_pair)
+                        world_excluded_pairs.append(candidate_pair)
                         continue
 
                     # Group/collides bitmask check
                     if not ((geom1.group & geom2.collides) != 0 and (geom2.group & geom1.collides) != 0):
-                        model_excluded_pairs.append(candidate_pair)
+                        world_excluded_pairs.append(candidate_pair)
                         continue
 
                     # Fixed-joint / DoF-joint neighbour check
                     if adjacent_bodies[geom1.body + 1, geom2.body + 1]:
-                        model_excluded_pairs.append(candidate_pair)
+                        world_excluded_pairs.append(candidate_pair)
                         continue
+
+            # Sort the excluded pairs list for efficient lookup
+            # on the device if there are any excluded pairs
+            if len(world_excluded_pairs) > 0:
+                world_excluded_pairs.sort()
+
+            # Append the world excluded pairs to the model lists
+            model_excluded_pairs.extend(world_excluded_pairs)
 
             ncg_offset += ncg
 
-        # Sort the excluded pairs list for efficient lookup
-        # on the device if there are any pairs to exclude
-        if len(model_excluded_pairs) > 0:
-            model_excluded_pairs.sort()
+        excluded_pairs_offset.append(len(model_excluded_pairs))
 
         # Return the model total excluded pairs and their properties
-        return model_excluded_pairs
+        return model_excluded_pairs, excluded_pairs_offset
 
     def compute_num_collidable_geoms(
         self,
