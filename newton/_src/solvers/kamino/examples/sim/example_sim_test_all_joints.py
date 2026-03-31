@@ -54,9 +54,10 @@ class Example:
     ):
         # Initialize target frames per second and corresponding time-steps
         self.fps = 60
-        self.sim_dt = 0.001
+        sim_dt_target = 0.001
         self.frame_dt = 1.0 / self.fps
-        self.sim_substeps = max(1, round(self.frame_dt / self.sim_dt))
+        self.sim_substeps = max(1, round(self.frame_dt / sim_dt_target))
+        self.sim_dt = self.frame_dt / self.sim_substeps
         self.max_steps = max_steps
 
         # Cache the device and other internal flags
@@ -109,6 +110,7 @@ class Example:
                 video_folder=video_folder,
                 async_save=async_save,
             )
+            self.viewer.world_spacing = wp.vec3f(-0.2, 0.0, 0.0)
 
         # Declare and initialize the optional computation graphs
         # NOTE: These are used for most efficient GPU runtime
@@ -214,7 +216,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="A demo of all supported joint types.")
     parser.add_argument("--device", type=str, help="The compute device to use")
     parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=False, help="Run in headless mode")
-    parser.add_argument("--num-steps", type=int, default=1000, help="Number of steps for headless mode")
+    parser.add_argument("--num-steps", type=int, default=10000, help="Number of steps for headless mode")
     parser.add_argument(
         "--gravity", action=argparse.BooleanOptionalAction, default=True, help="Enables gravity in the simulation"
     )
@@ -288,7 +290,8 @@ if __name__ == "__main__":
         msg.notif("Running in Viewer mode...")
         # Set initial camera position for better view of the system
         if hasattr(example.viewer, "set_camera"):
-            camera_pos = wp.vec3(-17.0, -25.0, 0.0)
+            # camera_pos = wp.vec3(-0.75, -1.2, 0.0)
+            camera_pos = wp.vec3(0.0, -0.2, 0.0)
             pitch = 0.0
             yaw = 90.0
             example.viewer.set_camera(camera_pos, pitch, yaw)

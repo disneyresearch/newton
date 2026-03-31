@@ -42,6 +42,7 @@ from ...core.shapes import (
 )
 from ...core.types import Axis, mat33f, transformf, vec3f, vec6f
 from ...utils import logger as msg
+from ...utils.io.usd import USDImporter
 from . import utils
 
 ###
@@ -1541,21 +1542,29 @@ def build_all_joints_test_model(
     _builder = ModelBuilderKamino(default_world=False)
 
     # Add a new world for each joint type
-    _builder.add_builder(build_free_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_unary_revolute_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_binary_revolute_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_unary_prismatic_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_binary_prismatic_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_unary_cylindrical_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_binary_cylindrical_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_unary_universal_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_binary_universal_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_unary_spherical_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_binary_spherical_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_unary_gimbal_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_binary_gimbal_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_unary_cartesian_joint_test(z_offset=z_offset, ground=ground))
-    _builder.add_builder(build_binary_cartesian_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_free_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_unary_revolute_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_binary_revolute_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_unary_prismatic_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_binary_prismatic_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_unary_cylindrical_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_binary_cylindrical_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_unary_universal_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_binary_universal_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_unary_spherical_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_binary_spherical_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_unary_gimbal_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_binary_gimbal_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_unary_cartesian_joint_test(z_offset=z_offset, ground=ground))
+    # _builder.add_builder(build_binary_cartesian_joint_test(z_offset=z_offset, ground=ground))
+
+    folder_path = "D:/gmaloisel/Code/kamino_dev/newton/newton/_src/solvers/kamino/_src/models/assets/examples/joints/"
+    # joint_names = ["cartesian", "cylindrical", "fixed", "prismatic", "revolute", "spherical", "universal"]
+    joint_names = ["universal"]
+    for name in joint_names:
+        _builder.add_builder(
+            USDImporter().import_from(source=folder_path + f"test_{name}.usda/test_{name}_robopt.usda"),
+        )
 
     # Return the lists of element indices
     return _builder
