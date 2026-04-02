@@ -417,11 +417,11 @@ def compute_joint_relative_quaternion(T_B_j: transformf, T_F_j: transformf, X_j:
 
 
 @wp.func
-def compute_intermediary_body_frame_universal_joint(
+def compute_intermediate_body_frame_universal_joint(
     j_q_j: quatf,
 ) -> mat33f:
     """ "
-    Computes the frame of the intermediary body of a universal joint (i.e. x axis on the base,
+    Computes the frame of the intermediate body of a universal joint (i.e. x axis on the base,
     y axis on the follower, and their cross product), from the relative quaternion mapping base to
     follower joint frame, as a rotation matrix expressed in the joint frame on the base body.
 
@@ -434,7 +434,7 @@ def compute_intermediary_body_frame_universal_joint(
     a_y = a_y_raw - wp.dot(a_y_raw, a_x) * a_x  # orthogonalize (in case of constraint violations)
     a_y = wp.normalize(a_y)
     a_z = wp.cross(a_x, a_y)
-    return mat33f(a_x[0], a_y[0], a_z[0], a_x[1], a_y[1], a_z[1], a_x[2], a_y[2], a_z[2])
+    return wp.matrix_from_cols(a_x, a_y, a_z)
 
 
 ###
@@ -516,11 +516,11 @@ def _build_joint_jacobians_dense(
     # General case: Compute the effective projector to joint frame and expand to 6D
     if dof_type != JointDoFType.UNIVERSAL:
         R_X_bar_j = expand6d(R_X_j)
-    # Universal joint: replace R_X_j with the frame of the intermediary body for rotation constraints
+    # Universal joint: replace R_X_j with the frame of the intermediate body for rotation constraints
     else:
         j_q_j = compute_joint_relative_quaternion(T_B_j, T_F_j, model_joints_X_j[jid])
-        R_intermediary = compute_intermediary_body_frame_universal_joint(j_q_j)
-        R_X_bar_j = concat6d(R_X_j, R_X_j @ R_intermediary)
+        R_intermediate = compute_intermediate_body_frame_universal_joint(j_q_j)
+        R_X_bar_j = concat6d(R_X_j, R_X_j @ R_intermediate)
 
     # Compute the extended jacobians, i.e. without the selection-matrix multiplication
     JT_B_j = -W_j_B @ R_X_bar_j  # Reaction is on the Base body body ; (6 x 6)
@@ -603,11 +603,11 @@ def _build_joint_jacobians_sparse(
     # General case: Compute the effective projector to joint frame and expand to 6D
     if dof_type != JointDoFType.UNIVERSAL:
         R_X_bar_j = expand6d(R_X_j)
-    # Universal joint: replace R_X_j with the frame of the intermediary body for rotation constraints
+    # Universal joint: replace R_X_j with the frame of the intermediate body for rotation constraints
     else:
         j_q_j = compute_joint_relative_quaternion(T_B_j, T_F_j, model_joints_X_j[jid])
-        R_intermediary = compute_intermediary_body_frame_universal_joint(j_q_j)
-        R_X_bar_j = concat6d(R_X_j, R_X_j @ R_intermediary)
+        R_intermediate = compute_intermediate_body_frame_universal_joint(j_q_j)
+        R_X_bar_j = concat6d(R_X_j, R_X_j @ R_intermediate)
 
     # Compute the extended jacobians, i.e. without the selection-matrix multiplication
     JT_B_j = -W_j_B @ R_X_bar_j  # Reaction is on the Base body body ; (6 x 6)

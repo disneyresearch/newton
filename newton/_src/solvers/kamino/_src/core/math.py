@@ -837,7 +837,7 @@ def concat6d(X1: mat33f, X2: mat33f) -> mat66f:
 
     Args:
         X1 (mat33f): The 3x3 top-left matrix.
-        X2(mat33f): The 3x3 bottom-right matrix.
+        X2 (mat33f): The 3x3 bottom-right matrix.
 
     Returns:
         mat66: The 6x6 matrix concatenating X1, X2 along the diagonal.
