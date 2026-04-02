@@ -44,9 +44,9 @@ class Example:
         self,
         device: wp.DeviceLike = None,
         max_steps: int = 1000,
+        unary_joints: bool = False,
         use_cuda_graph: bool = False,
         gravity: bool = True,
-        ground: bool = False,
         logging: bool = False,
         headless: bool = False,
         record_video: bool = False,
@@ -66,7 +66,9 @@ class Example:
 
         # Construct model builder
         msg.notif("Constructing builder using model generator ...")
-        self.builder: ModelBuilderKamino = build_all_joints_test_model(ground=ground)
+        self.builder: ModelBuilderKamino = build_all_joints_test_model(
+            unary_joints=unary_joints, binary_joints=not unary_joints
+        )
 
         # Set gravity
         for w in range(self.builder.num_worlds):
@@ -220,9 +222,6 @@ if __name__ == "__main__":
     parser.add_argument(
         "--gravity", action=argparse.BooleanOptionalAction, default=True, help="Enables gravity in the simulation"
     )
-    parser.add_argument(
-        "--ground", action=argparse.BooleanOptionalAction, default=False, help="Adds a ground plane to the simulation"
-    )
     parser.add_argument("--cuda-graph", action=argparse.BooleanOptionalAction, default=True, help="Use CUDA graphs")
     parser.add_argument("--clear-cache", action=argparse.BooleanOptionalAction, default=False, help="Clear warp cache")
     parser.add_argument(
@@ -238,6 +237,12 @@ if __name__ == "__main__":
         choices=["sync", "async"],
         default=None,
         help="Enable frame recording: 'sync' for synchronous, 'async' for asynchronous (non-blocking)",
+    )
+    parser.add_argument(
+        "--unary-joints",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Use unary (instead of binary) joints",
     )
     args = parser.parse_args()
 
@@ -272,8 +277,8 @@ if __name__ == "__main__":
         device=device,
         use_cuda_graph=use_cuda_graph,
         max_steps=args.num_steps,
+        unary_joints=args.unary_joints,
         gravity=args.gravity,
-        ground=args.ground,
         headless=args.headless,
         logging=args.logging,
         record_video=args.record is not None and not args.headless,
@@ -290,8 +295,7 @@ if __name__ == "__main__":
         msg.notif("Running in Viewer mode...")
         # Set initial camera position for better view of the system
         if hasattr(example.viewer, "set_camera"):
-            # camera_pos = wp.vec3(-0.75, -1.2, 0.0)
-            camera_pos = wp.vec3(0.0, -0.2, 0.0)
+            camera_pos = wp.vec3(-0.75, -1.2, 0.0)
             pitch = 0.0
             yaw = 90.0
             example.viewer.set_camera(camera_pos, pitch, yaw)
