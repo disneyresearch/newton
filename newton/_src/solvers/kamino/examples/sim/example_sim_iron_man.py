@@ -233,49 +233,54 @@ class Example:
         for w in range(self.builder.num_worlds):
             self.builder.gravity[w].enabled = gravity
 
-        # Set joint armatures, and verify that correct gains were loaded from the USD file
-        for joint in (joint_ for joints in self.builder.joints for joint_ in joints):
+        # Set joint gains
+        joint_gains = {}
+        for joint in self.builder.joints[0]:
+            if joint.is_actuated:
+                joint_gains[joint.name] = (0.0, 0.0)  # K_p, K_d
+        for joint_name in joint_gains:
+            if "Body_Twist" in joint_name:
+                joint_gains[joint_name] = (2000.0, 50.0)
+            elif "Body_Foresway" in joint_name:
+                joint_gains[joint_name] = (10000.0, 500.0)
+            elif "Body_Sidesway" in joint_name:
+                joint_gains[joint_name] = (0.0, 10000.0)
+            elif "Torso" in joint_name:
+                joint_gains[joint_name] = (0.0, 500.0)
+            elif "Head" in joint_name:
+                if "Nod" in joint_name:
+                    joint_gains[joint_name] = (0.0, 130.0)
+                else:
+                    joint_gains[joint_name] = (0.0, 30.0)
+            elif "Arm" in joint_name:
+                joint_gains[joint_name] = (500.0, 100.0)
+            elif "Elbow" in joint_name:
+                joint_gains[joint_name] = (500.0, 100.0)
+            elif "Wrist" in joint_name:
+                joint_gains[joint_name] = (100.0, 100.0)
+            elif "Hand" in joint_name:
+                joint_gains[joint_name] = (10.0, 5.0)
+            else:
+                raise AssertionError(f"Missing gains for joint: {joint_name}")
+
+        # Flat list version of K_p, K_d (for a single world)
+        K_p_single_world = []
+        K_d_single_world = []
+        for joint in self.builder.joints[0]:
+            if not joint.is_actuated:
+                continue
+            gains = joint_gains[joint.name]
+            K_p_single_world.append(gains[0])
+            K_d_single_world.append(gains[1])
+
+        # Set joint armatures and gains for dynamic joints
+        for joint in self.builder.all_joints:
             if joint.is_dynamic or joint.is_implicit_pd:
                 joint.a_j = [1e-5]  # [0.011]  # Set joint armature according to Dynamixel XH540-V150 specs
                 joint.b_j = [1e-5]  # [0.044]  # Set joint damping according to Dynamixel XH540-V150 specs
-                joint.k_p_j[0] = 0.0
-                joint.k_d_j[0] = 0.0
-                # continue
-                if "Body_Twist" in joint.name:
-                    joint.k_p_j[0] = 2000.0
-                    joint.k_d_j[0] = 50.0
-                elif "Body_Foresway" in joint.name:
-                    joint.k_p_j[0] = 10000.0
-                    joint.k_d_j[0] = 500.0
-                elif "Body_Sidesway" in joint.name:
-                    joint.k_p_j[0] = 10.0
-                    joint.k_d_j[0] = 10000.0
-                elif "Torso" in joint.name:
-                    joint.k_p_j[0] = 10000.0
-                    joint.k_d_j[0] = 500.0
-                elif "Head" in joint.name:
-                    if "Nod" in joint.name:
-                        joint.k_p_j[0] = 1.0
-                        joint.k_d_j[0] = 30.0
-                    else:
-                        joint.k_p_j[0] = 10.0
-                        joint.k_d_j[0] = 10.0
-                elif "Arm" in joint.name:
-                    joint.k_p_j[0] = 500.0
-                    joint.k_d_j[0] = 100.0
-                elif "Elbow" in joint.name:
-                    joint.k_p_j[0] = 500.0
-                    joint.k_d_j[0] = 100.0
-                elif "Wrist" in joint.name:
-                    joint.k_p_j[0] = 100.0
-                    joint.k_d_j[0] = 100.0
-                elif "Hand" in joint.name:
-                    joint.k_p_j[0] = 10.0
-                    joint.k_d_j[0] = 5.0
-                else:
-                    raise AssertionError(f"Missing gains for joint: {joint.name}")
-                # assert abs(joint.k_p_j[0] - 50.0) < 1e-4
-                # assert abs(joint.k_d_j[0] - 1.0) < 1e-4
+                gains = joint_gains[joint.name]
+                joint.k_p_j[0] = gains[0]
+                joint.k_d_j[0] = gains[1]
 
         # Set solver config
         config = Simulator.Config()
@@ -305,6 +310,7 @@ class Example:
         config.solver.linear_solver_kwargs = {"maxiter": linear_solver_maxiter} if linear_solver_maxiter > 0 else {}
         config.solver.avoid_graph_conditionals = avoid_graph_conditionals
         config.solver.angular_velocity_damping = 0.0
+        config.solver.use_fk_solver = True
 
         # Create a simulator
         msg.notif("Building the simulator...")
@@ -337,11 +343,16 @@ class Example:
             device=device,
         )
 
+        # Extract initial pose of animation for reset
+        self.actuator_q_init = wp.array(self.animation.data.q_j_ref.numpy()[0, :], device=device)
+        self.actuator_dq_init = wp.array(self.animation.data.dq_j_ref.numpy()[0, :], device=device)
+
         # Create a joint-space PID controller
         njaq = self.sim.model.size.sum_of_num_actuated_joint_dofs
-        K_p = 80.0 * np.ones(njaq, dtype=np.float32)
-        K_d = 0.1 * np.ones(njaq, dtype=np.float32)
-        K_i = 0.01 * np.ones(njaq, dtype=np.float32)
+        K_p = np.array(num_worlds * K_p_single_world, dtype=np.float32)
+        K_d = np.array(num_worlds * K_d_single_world, dtype=np.float32)
+        assert len(K_p) == njaq and len(K_d) == njaq
+        K_i = 0.0 * np.ones(njaq, dtype=np.float32)  # 0.01 initially
         decimation = 1 * np.ones(self.sim.model.size.num_worlds, dtype=np.int32)
         self.controller = JointSpacePIDController(
             model=self.sim.model, K_p=K_p, K_i=K_i, K_d=K_d, decimation=decimation, device=device
@@ -466,7 +477,7 @@ class Example:
         if self.use_cuda_graph:
             msg.info("Running with CUDA graphs...")
             with wp.ScopedCapture(self.device) as reset_capture:
-                self.sim.reset()
+                self.sim.reset(actuator_q=self.actuator_q_init, actuator_u=self.actuator_dq_init)
             self.reset_graph = reset_capture.graph
             with wp.ScopedCapture(self.device) as step_capture:
                 self.sim.step()
@@ -489,7 +500,7 @@ class Example:
         if self.reset_graph:
             wp.capture_launch(self.reset_graph)
         else:
-            self.sim.reset()
+            self.sim.reset(actuator_q=self.actuator_q_init, actuator_u=self.actuator_dq_init)
         if not self.use_cuda_graph and self.logging:
             self.logger.reset()
             self.logger.log()
@@ -577,7 +588,7 @@ class Example:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Iron Man simulation example")
     parser.add_argument("--device", type=str, default=None, help="The compute device to use")
-    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=True, help="Run in headless mode")
+    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=False, help="Run in headless mode")
     parser.add_argument("--num-worlds", type=int, default=1, help="Number of worlds to simulate in parallel")
     parser.add_argument("--num-steps", type=int, default=553, help="Number of steps for headless mode")
     parser.add_argument(
