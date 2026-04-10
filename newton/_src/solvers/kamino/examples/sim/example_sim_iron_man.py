@@ -202,7 +202,8 @@ class Example:
 
         # Load the Iron Man USD and add it to the builder
         root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
-        model_path = root_path + "IronMan_v1.usda/IronMan_v1_robopt_with_gains.usda"
+        # model_path = root_path + "IronMan_v1.usda/IronMan_v1_robopt_with_gains.usda"
+        model_path = root_path + "iron_man_debug/iron_man_debug_robopt.usda"
         ground_height = -0.84514405
         top_height = 1.98352743
         hor_size = 1.688288111918465
@@ -228,7 +229,7 @@ class Example:
                 add_ground_box(self.builder, world_index=w, z_offset=ground_height)
 
         # Set gravity
-        gravity = False
+        gravity = True
         for w in range(self.builder.num_worlds):
             self.builder.gravity[w].enabled = gravity
 
@@ -237,15 +238,21 @@ class Example:
             if joint.is_dynamic or joint.is_implicit_pd:
                 joint.a_j = [1e-5]  # [0.011]  # Set joint armature according to Dynamixel XH540-V150 specs
                 joint.b_j = [1e-5]  # [0.044]  # Set joint damping according to Dynamixel XH540-V150 specs
-                # joint.k_p_j[0] = 0.0
-                # joint.k_d_j[0] = 0.0
+                joint.k_p_j[0] = 0.0
+                joint.k_d_j[0] = 0.0
                 # continue
-                if "Body" in joint.name:
-                    joint.k_p_j[0] = 150.0
-                    joint.k_d_j[0] = 5.0
+                if "Body_Twist" in joint.name:
+                    joint.k_p_j[0] = 2000.0
+                    joint.k_d_j[0] = 50.0
+                elif "Body_Foresway" in joint.name:
+                    joint.k_p_j[0] = 10000.0
+                    joint.k_d_j[0] = 500.0
+                elif "Body_Sidesway" in joint.name:
+                    joint.k_p_j[0] = 10.0
+                    joint.k_d_j[0] = 10000.0
                 elif "Torso" in joint.name:
-                    joint.k_p_j[0] = 100.0
-                    joint.k_d_j[0] = 5.0
+                    joint.k_p_j[0] = 10000.0
+                    joint.k_d_j[0] = 500.0
                 elif "Head" in joint.name:
                     if "Nod" in joint.name:
                         joint.k_p_j[0] = 1.0
@@ -254,18 +261,19 @@ class Example:
                         joint.k_p_j[0] = 10.0
                         joint.k_d_j[0] = 10.0
                 elif "Arm" in joint.name:
-                    joint.k_p_j[0] = 50.0
-                    joint.k_d_j[0] = 10.0
+                    joint.k_p_j[0] = 500.0
+                    joint.k_d_j[0] = 100.0
                 elif "Elbow" in joint.name:
-                    joint.k_p_j[0] = 50.0
-                    joint.k_d_j[0] = 10.0
+                    joint.k_p_j[0] = 500.0
+                    joint.k_d_j[0] = 100.0
                 elif "Wrist" in joint.name:
-                    joint.k_p_j[0] = 10.0
-                    joint.k_d_j[0] = 10.0
-                else:
-                    assert "Hand" in joint.name
+                    joint.k_p_j[0] = 100.0
+                    joint.k_d_j[0] = 100.0
+                elif "Hand" in joint.name:
                     joint.k_p_j[0] = 10.0
                     joint.k_d_j[0] = 5.0
+                else:
+                    raise AssertionError(f"Missing gains for joint: {joint.name}")
                 # assert abs(joint.k_p_j[0] - 50.0) < 1e-4
                 # assert abs(joint.k_d_j[0] - 1.0) < 1e-4
 
@@ -276,9 +284,9 @@ class Example:
         config.solver.sparse_jacobian = True
         config.solver.sparse_dynamics = True
         config.solver.integrator = "euler"  # Select from {"euler", "moreau"}
-        config.solver.problem.alpha = 0.4
-        config.solver.problem.beta = 0.011
-        config.solver.problem.gamma = 0.05
+        config.solver.constraints.alpha = 0.4
+        config.solver.constraints.beta = 0.011
+        config.solver.constraints.gamma = 0.05
         config.solver.padmm.primal_tolerance = 1e-6
         config.solver.padmm.dual_tolerance = 1e-6
         config.solver.padmm.compl_tolerance = 1e-6
@@ -305,7 +313,8 @@ class Example:
 
         # Load animation data for Iron Man
         # animation_asset = os.path.join(root_path, "../robopt/IronMan/animation/iron_man_animation_show_generalized_positions_100fps.npy")
-        animation_asset = os.path.join(root_path, "../robopt/IronMan/animation/iron_man_animation_resampled_100fps.npy")
+        # animation_asset = os.path.join(root_path, "../robopt/IronMan/animation/iron_man_animation_resampled_100fps.npy")
+        animation_asset = os.path.join(root_path, "iron_man_debug/animation_debug_100fps.npy")
         animation_np = np.load(animation_asset, allow_pickle=True)
         msg.debug("animation_np (shape={%s}):\n{%s}\n", animation_np.shape, animation_np)
 
@@ -362,8 +371,8 @@ class Example:
                 )
 
         # Set the reference tracking generation & control callbacks into the simulator
-        # self.sim.set_post_reset_callback(reset_jointspace_pid_control_callback)
-        # self.sim.set_control_callback(compute_jointspace_pid_control_callback)
+        self.sim.set_post_reset_callback(reset_jointspace_pid_control_callback)
+        self.sim.set_control_callback(compute_jointspace_pid_control_callback)
 
         # Initialize the data logger
         self.logger: SimulationLogger | None = None
@@ -400,10 +409,26 @@ class Example:
                 wp.vec3f(0.5 * np.sqrt(2) * camera_dist, 0.5 * np.sqrt(2) * camera_dist, camera_height), 0.0, -135.0
             )
 
-        self.joint_q_data = []
-        self.joint_q_ref_data = []
-        self.joint_dq_data = []
-        self.joint_dq_ref_data = []
+        self.record_joint_q = True
+        if self.record_joint_q:
+            self.joint_q_data = []
+            self.joint_q_ref_data = []
+            self.joint_dq_data = []
+            self.joint_dq_ref_data = []
+            self.joint_tau_data = []
+            self.joint_tau_ref_data = []
+            a_j_np = self.sim.solver._model.joints.a_j.numpy()
+            joint_dof_offset_np = self.sim.model.joints.dofs_offset.numpy()
+            joint_wid_np = self.sim.model.joints.wid.numpy()
+            world_dof_offset_np = self.sim.model.info.joint_dofs_offset.numpy()
+            joint_total_dof_offset_np = joint_dof_offset_np + np.take(world_dof_offset_np, joint_wid_np)
+            joint_num_dyn_cts_np = self.sim.model.joints.num_dynamic_cts.numpy()
+            self.dyn_dof_indices = []
+            for i in range(self.sim.model.size.sum_of_num_joints):
+                offset = joint_total_dof_offset_np[i]
+                for j in range(joint_num_dyn_cts_np[i]):
+                    self.dyn_dof_indices.append(offset + j)
+            self.a_j_np = np.take(a_j_np, self.dyn_dof_indices)
 
         # Declare and initialize the optional computation graphs
         # NOTE: These are used for most efficient GPU runtime
@@ -419,6 +444,22 @@ class Example:
 
         # Capture CUDA graph if requested and available
         self.capture()
+
+    def record_data(self):
+        assert self.record_joint_q
+        m_j_np = self.sim.solver.data.joints.m_j.numpy()
+        dq_b_j_np = self.sim.solver.data.joints.dq_b_j.numpy()
+        h_j_np = m_j_np * dq_b_j_np
+        dq_j_np = self.sim.solver.data.joints.dq_j.numpy()
+        dq_j_dyn_np = np.take(dq_j_np, self.dyn_dof_indices)
+        tau_j_np = (1.0 / self.sim_dt) * (h_j_np - self.a_j_np * dq_j_dyn_np)
+
+        self.joint_q_data.append(self.sim.solver.data.joints.q_j.numpy())
+        self.joint_q_ref_data.append(self.sim.solver.data.joints.q_j_ref.numpy())
+        self.joint_dq_data.append(dq_j_np)
+        self.joint_dq_ref_data.append(self.sim.solver.data.joints.dq_j_ref.numpy())
+        self.joint_tau_data.append(tau_j_np)
+        self.joint_tau_ref_data.append(self.sim.data.control.tau_j_ref.numpy())
 
     def capture(self):
         """Capture CUDA graph if requested and available."""
@@ -452,6 +493,13 @@ class Example:
         if not self.use_cuda_graph and self.logging:
             self.logger.reset()
             self.logger.log()
+        if self.record_joint_q:
+            self.joint_q_data = []
+            self.joint_q_ref_data = []
+            self.joint_dq_data = []
+            self.joint_dq_ref_data = []
+            self.joint_tau_data = []
+            self.joint_tau_ref_data = []
 
     def step_once(self):
         """Run the simulation for a single time-step."""
@@ -461,6 +509,8 @@ class Example:
             self.sim.step()
         if not self.use_cuda_graph and self.logging:
             self.logger.log()
+        if self.record_joint_q:
+            self.record_data()
 
     def step(self):
         """Step the simulation."""
@@ -468,10 +518,8 @@ class Example:
             wp.capture_launch(self.simulate_graph)
         else:
             self.simulate()
-        self.joint_q_data.append(self.sim.solver.data.joints.q_j.numpy())
-        self.joint_q_ref_data.append(self.sim.solver.data.joints.q_j_ref.numpy())
-        self.joint_dq_data.append(self.sim.solver.data.joints.dq_j.numpy())
-        self.joint_dq_ref_data.append(self.sim.solver.data.joints.dq_j_ref.numpy())
+        if self.record_joint_q:
+            self.record_data()
 
     def render(self):
         """Render the current frame."""
@@ -492,14 +540,16 @@ class Example:
             keep_frames: If True, keep PNG frames after video creation
         """
         # Plot the animation sequence references
-        if False:
-            animation_path = os.path.join(path, "animation_references.png") if path is not None else None
-            self.animation.plot(path=animation_path, show=show)
+        animation_path = os.path.join(path, "animation_references.png") if path is not None else None
+        self.animation.plot(path=animation_path, show=show)
 
-        np.save(os.path.join(path, "joint_q_data.npy"), np.array(self.joint_q_data))
-        np.save(os.path.join(path, "joint_q_ref_data.npy"), np.array(self.joint_q_ref_data))
-        np.save(os.path.join(path, "joint_dq_data.npy"), np.array(self.joint_dq_data))
-        np.save(os.path.join(path, "joint_dq_ref_data.npy"), np.array(self.joint_dq_ref_data))
+        if self.record_joint_q:
+            np.save(os.path.join(path, "joint_q_data.npy"), np.array(self.joint_q_data))
+            np.save(os.path.join(path, "joint_q_ref_data.npy"), np.array(self.joint_q_ref_data))
+            np.save(os.path.join(path, "joint_dq_data.npy"), np.array(self.joint_dq_data))
+            np.save(os.path.join(path, "joint_dq_ref_data.npy"), np.array(self.joint_dq_ref_data))
+            np.save(os.path.join(path, "joint_tau_data.npy"), np.array(self.joint_tau_data))
+            np.save(os.path.join(path, "joint_tau_ref_data.npy"), np.array(self.joint_tau_ref_data))
 
         # Optionally plot the logged simulation data
         if self.logging:
@@ -527,9 +577,9 @@ class Example:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Iron Man simulation example")
     parser.add_argument("--device", type=str, default=None, help="The compute device to use")
-    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=False, help="Run in headless mode")
+    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=True, help="Run in headless mode")
     parser.add_argument("--num-worlds", type=int, default=1, help="Number of worlds to simulate in parallel")
-    parser.add_argument("--num-steps", type=int, default=1, help="Number of steps for headless mode")
+    parser.add_argument("--num-steps", type=int, default=553, help="Number of steps for headless mode")
     parser.add_argument(
         "--implicit-pd",
         action=argparse.BooleanOptionalAction,
