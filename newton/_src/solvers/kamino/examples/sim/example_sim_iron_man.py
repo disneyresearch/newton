@@ -240,18 +240,20 @@ class Example:
                 joint_gains[joint.name] = (0.0, 0.0)  # K_p, K_d
         for joint_name in joint_gains:
             if "Body_Twist" in joint_name:
-                joint_gains[joint_name] = (2000.0, 50.0)
+                joint_gains[joint_name] = (4000.0, 50.0)
             elif "Body_Foresway" in joint_name:
-                joint_gains[joint_name] = (10000.0, 500.0)
+                joint_gains[joint_name] = (40000.0, 1000.0)
             elif "Body_Sidesway" in joint_name:
-                joint_gains[joint_name] = (0.0, 10000.0)
-            elif "Torso" in joint_name:
-                joint_gains[joint_name] = (0.0, 500.0)
+                joint_gains[joint_name] = (40000.0, 700.0)
+            elif "Torso_Twist" in joint_name:
+                joint_gains[joint_name] = (200.0, 20.0)
+            elif "Torso_Forebend" in joint_name:
+                joint_gains[joint_name] = (1000.0, 20.0)
             elif "Head" in joint_name:
                 if "Nod" in joint_name:
-                    joint_gains[joint_name] = (0.0, 130.0)
+                    joint_gains[joint_name] = (200.0, 5.0)
                 else:
-                    joint_gains[joint_name] = (0.0, 30.0)
+                    joint_gains[joint_name] = (50.0, 5.0)
             elif "Arm" in joint_name:
                 joint_gains[joint_name] = (500.0, 100.0)
             elif "Elbow" in joint_name:
@@ -588,7 +590,7 @@ class Example:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Iron Man simulation example")
     parser.add_argument("--device", type=str, default=None, help="The compute device to use")
-    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=False, help="Run in headless mode")
+    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=True, help="Run in headless mode")
     parser.add_argument("--num-worlds", type=int, default=1, help="Number of worlds to simulate in parallel")
     parser.add_argument("--num-steps", type=int, default=553, help="Number of steps for headless mode")
     parser.add_argument(
