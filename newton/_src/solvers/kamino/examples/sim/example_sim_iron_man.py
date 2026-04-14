@@ -240,24 +240,27 @@ class Example:
                 joint_gains[joint.name] = (0.0, 0.0)  # K_p, K_d
         for joint_name in joint_gains:
             if "Body_Twist" in joint_name:
-                joint_gains[joint_name] = (4000.0, 50.0)
+                joint_gains[joint_name] = (4000.0, 600.0)
             elif "Body_Foresway" in joint_name:
-                joint_gains[joint_name] = (40000.0, 1000.0)
+                joint_gains[joint_name] = (40000.0, 8000.0)
             elif "Body_Sidesway" in joint_name:
-                joint_gains[joint_name] = (40000.0, 700.0)
+                joint_gains[joint_name] = (40000.0, 1000.0)
             elif "Torso_Twist" in joint_name:
-                joint_gains[joint_name] = (200.0, 20.0)
+                joint_gains[joint_name] = (600.0, 100.0)
             elif "Torso_Forebend" in joint_name:
-                joint_gains[joint_name] = (1000.0, 20.0)
-            elif "Head" in joint_name:
-                if "Nod" in joint_name:
-                    joint_gains[joint_name] = (200.0, 5.0)
-                else:
-                    joint_gains[joint_name] = (50.0, 5.0)
-            elif "Arm" in joint_name:
-                joint_gains[joint_name] = (500.0, 100.0)
+                joint_gains[joint_name] = (2000.0, 50.0)
+            elif "Head_Nod" in joint_name:
+                joint_gains[joint_name] = (200.0, 5.0)
+            elif "Head_Turn" in joint_name:
+                joint_gains[joint_name] = (50.0, 5.0)
+            elif "Arm_Forward" in joint_name:
+                joint_gains[joint_name] = (300.0, 20.0)
+            elif "Arm_Out" in joint_name:
+                joint_gains[joint_name] = (600.0, 30.0)
+            elif "Arm_Swing" in joint_name:
+                joint_gains[joint_name] = (120.0, 8.0)
             elif "Elbow" in joint_name:
-                joint_gains[joint_name] = (500.0, 100.0)
+                joint_gains[joint_name] = (150.0, 5.0)
             elif "Wrist" in joint_name:
                 joint_gains[joint_name] = (100.0, 100.0)
             elif "Hand" in joint_name:
