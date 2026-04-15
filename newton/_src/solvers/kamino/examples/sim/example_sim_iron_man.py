@@ -188,10 +188,12 @@ class Example:
         async_save: bool = False,
     ):
         # Initialize target frames per second and corresponding time-steps
-        self.fps = 100
-        self.sim_dt = 0.01 if implicit_pd else 0.001
+        self.fps = 50
         self.frame_dt = 1.0 / self.fps
-        self.sim_substeps = max(1, round(self.frame_dt / self.sim_dt))
+        target_sim_dt = 0.01 if implicit_pd else 0.001
+        self.sim_substeps = max(1, round(self.frame_dt / target_sim_dt))
+        self.sim_dt = self.frame_dt / self.sim_substeps
+        msg.info(f"Using sim_dt = {self.sim_dt} ({self.sim_substeps} substeps per frame)")
         self.max_steps = max_steps
 
         # Cache the device and other internal flags
@@ -202,8 +204,12 @@ class Example:
 
         # Load the Iron Man USD and add it to the builder
         root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
-        # model_path = root_path + "iron_man_debug/iron_man_debug_robopt.usda"
-        model_path = root_path + "iron_man_z_up_no_axis/iron_man_z_up_no_axis_robopt.usda"
+        model_name = "IronMan"  # Full model
+        # model_name = "iron_man_no_hands"  # Debug version without hands
+        # model_name = "iron_man_left_hand"  # Debug version without only the left hand
+        # model_name = "iron_man_right_hand"  # Debug version without only the right hand
+        model_dir_path = os.path.join(root_path, model_name)
+        model_path = os.path.join(model_dir_path, f"{model_name}.usda")
         ground_height = -0.84514405
         top_height = 1.98352743
         hor_size = 1.688288111918465
@@ -333,9 +339,7 @@ class Example:
             self.sim = Simulator(builder=self.builder, config=config, device=device)
 
         # Load animation data for Iron Man
-        # animation_asset = os.path.join(root_path, "../robopt/IronMan/animation/iron_man_animation_show_generalized_positions_100fps.npy")
-        animation_asset = os.path.join(root_path, "../robopt/IronMan/animation/iron_man_animation_resampled_100fps.npy")
-        # animation_asset = os.path.join(root_path, "iron_man_debug/animation_debug_100fps.npy")
+        animation_asset = os.path.join(model_dir_path, "animation_100fps.npy")
         animation_np = np.load(animation_asset, allow_pickle=True)
         msg.debug("animation_np (shape={%s}):\n{%s}\n", animation_np.shape, animation_np)
 
@@ -435,7 +439,7 @@ class Example:
                 wp.vec3f(0.5 * np.sqrt(2) * camera_dist, 0.5 * np.sqrt(2) * camera_dist, camera_height), 0.0, -135.0
             )
 
-        self.record_joint_q = True
+        self.record_joint_q = False
         if self.record_joint_q:
             self.joint_q_data = []
             self.joint_q_ref_data = []
@@ -603,7 +607,7 @@ class Example:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Iron Man simulation example")
     parser.add_argument("--device", type=str, default=None, help="The compute device to use")
-    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=True, help="Run in headless mode")
+    parser.add_argument("--headless", action=argparse.BooleanOptionalAction, default=False, help="Run in headless mode")
     parser.add_argument("--num-worlds", type=int, default=1, help="Number of worlds to simulate in parallel")
     parser.add_argument("--num-steps", type=int, default=553, help="Number of steps for headless mode")
     parser.add_argument(
