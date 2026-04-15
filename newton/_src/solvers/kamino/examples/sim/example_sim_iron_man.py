@@ -202,8 +202,8 @@ class Example:
 
         # Load the Iron Man USD and add it to the builder
         root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
-        # model_path = root_path + "IronMan_v1.usda/IronMan_v1_robopt_with_gains.usda"
-        model_path = root_path + "iron_man_debug/iron_man_debug_robopt.usda"
+        # model_path = root_path + "iron_man_debug/iron_man_debug_robopt.usda"
+        model_path = root_path + "iron_man_z_up_no_axis/iron_man_z_up_no_axis_robopt.usda"
         ground_height = -0.84514405
         top_height = 1.98352743
         hor_size = 1.688288111918465
@@ -240,13 +240,13 @@ class Example:
                 joint_gains[joint.name] = (0.0, 0.0)  # K_p, K_d
         for joint_name in joint_gains:
             if "Body_Twist" in joint_name:
-                joint_gains[joint_name] = (4000.0, 600.0)
+                joint_gains[joint_name] = (5000.0, 700.0)
             elif "Body_Foresway" in joint_name:
-                joint_gains[joint_name] = (40000.0, 8000.0)
+                joint_gains[joint_name] = (50000.0, 9000.0)
             elif "Body_Sidesway" in joint_name:
-                joint_gains[joint_name] = (40000.0, 1000.0)
+                joint_gains[joint_name] = (50000.0, 1500.0)
             elif "Torso_Twist" in joint_name:
-                joint_gains[joint_name] = (600.0, 100.0)
+                joint_gains[joint_name] = (600.0, 150.0)
             elif "Torso_Forebend" in joint_name:
                 joint_gains[joint_name] = (2000.0, 50.0)
             elif "Head_Nod" in joint_name:
@@ -254,22 +254,26 @@ class Example:
             elif "Head_Turn" in joint_name:
                 joint_gains[joint_name] = (50.0, 5.0)
             elif "Arm_Forward" in joint_name:
-                joint_gains[joint_name] = (300.0, 20.0)
+                joint_gains[joint_name] = (700.0, 30.0)
             elif "Arm_Out" in joint_name:
-                joint_gains[joint_name] = (600.0, 30.0)
+                joint_gains[joint_name] = (1000.0, 45.0)
             elif "Arm_Swing" in joint_name:
-                joint_gains[joint_name] = (120.0, 8.0)
+                joint_gains[joint_name] = (400.0, 12.0)
             elif "Elbow" in joint_name:
-                joint_gains[joint_name] = (150.0, 5.0)
+                joint_gains[joint_name] = (300.0, 8.0)
             elif "Wrist_Twist" in joint_name:
                 joint_gains[joint_name] = (20.0, 10.0)
             elif "Wrist_Upper" in joint_name:
                 joint_gains[joint_name] = (100.0, 8.0)
             elif "Wrist_Lower" in joint_name:
                 joint_gains[joint_name] = (50.0, 5.0)
-            elif "Hand_Upper" in joint_name:
+            elif "Right_Hand_Upper" in joint_name:
+                joint_gains[joint_name] = (20.0, 5.0)
+            elif "Right_Hand_Lower" in joint_name:
+                joint_gains[joint_name] = (50.0, 8.0)
+            elif "Left_Hand_Upper" in joint_name:
                 joint_gains[joint_name] = (10.0, 5.0)
-            elif "Hand_Lower" in joint_name:
+            elif "Left_Hand_Lower" in joint_name:
                 joint_gains[joint_name] = (50.0, 5.0)
             else:
                 raise AssertionError(f"Missing gains for joint: {joint_name}")
@@ -330,8 +334,8 @@ class Example:
 
         # Load animation data for Iron Man
         # animation_asset = os.path.join(root_path, "../robopt/IronMan/animation/iron_man_animation_show_generalized_positions_100fps.npy")
-        # animation_asset = os.path.join(root_path, "../robopt/IronMan/animation/iron_man_animation_resampled_100fps.npy")
-        animation_asset = os.path.join(root_path, "iron_man_debug/animation_debug_100fps.npy")
+        animation_asset = os.path.join(root_path, "../robopt/IronMan/animation/iron_man_animation_resampled_100fps.npy")
+        # animation_asset = os.path.join(root_path, "iron_man_debug/animation_debug_100fps.npy")
         animation_np = np.load(animation_asset, allow_pickle=True)
         msg.debug("animation_np (shape={%s}):\n{%s}\n", animation_np.shape, animation_np)
 
