@@ -261,10 +261,16 @@ class Example:
                 joint_gains[joint_name] = (120.0, 8.0)
             elif "Elbow" in joint_name:
                 joint_gains[joint_name] = (150.0, 5.0)
-            elif "Wrist" in joint_name:
-                joint_gains[joint_name] = (100.0, 100.0)
-            elif "Hand" in joint_name:
+            elif "Wrist_Twist" in joint_name:
+                joint_gains[joint_name] = (20.0, 10.0)
+            elif "Wrist_Upper" in joint_name:
+                joint_gains[joint_name] = (100.0, 8.0)
+            elif "Wrist_Lower" in joint_name:
+                joint_gains[joint_name] = (50.0, 5.0)
+            elif "Hand_Upper" in joint_name:
                 joint_gains[joint_name] = (10.0, 5.0)
+            elif "Hand_Lower" in joint_name:
+                joint_gains[joint_name] = (50.0, 5.0)
             else:
                 raise AssertionError(f"Missing gains for joint: {joint_name}")
 
