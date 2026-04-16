@@ -59,11 +59,12 @@ class Example:
         joint_dynamics = True
 
         # Initialize target frames per second and corresponding time-steps
-        self.fps = 60
-        sim_dt_target = 0.01 if joint_dynamics else 0.001
+        self.fps = 50
         self.frame_dt = 1.0 / self.fps
-        self.sim_substeps = max(1, round(self.frame_dt / sim_dt_target))
+        target_sim_dt = 0.01 if joint_dynamics else 0.001
+        self.sim_substeps = max(1, round(self.frame_dt / target_sim_dt))
         self.sim_dt = self.frame_dt / self.sim_substeps
+        msg.info(f"Using sim_dt = {self.sim_dt} ({self.sim_substeps} substeps per frame)")
         self.max_steps = max_steps
 
         # Cache the device and other internal flags
@@ -75,37 +76,37 @@ class Example:
         root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
         which = 0
         if which == 0:  # BDX (fixed pelvis)
-            model_path = root_path + "BDX_fixed_pelvis.usda/BDX_fixed_pelvis_robopt.usda"
+            model_path = root_path + "BDX_fixed_pelvis/BDX_fixed_pelvis.usda"
             ground_height = -0.34118753
             top_height = 0.29422529
             hor_size = 0.630830843423171
         elif which == 1:  # Misha
-            model_path = root_path + "Misha.usda/Misha_robopt.usda"
+            model_path = root_path + "Misha/Misha.usda"
             ground_height = -0.046935
             top_height = 0.32719702
             hor_size = 0.5533497180490314
         elif which == 2:  # Gazelle
-            model_path = root_path + "Gazelle.usda/Gazelle_robopt.usda"
+            model_path = root_path + "Gazelle/Gazelle.usda"
             ground_height = 0.024
             top_height = 1.9647119
             hor_size = 1.311339009370567
         elif which == 3:  # Kansas
-            model_path = root_path + "Kansas.usda/Kansas_robopt.usda"
+            model_path = root_path + "Kansas/Kansas.usda"
             ground_height = -0.58129031
             top_height = 1.78313203
             hor_size = 2.3935657183743704
         elif which == 4:  # Louis
-            model_path = root_path + "Louis.usda/Louis_robopt.usda"
+            model_path = root_path + "Louis/Louis.usda"
             ground_height = -0.75961003
             top_height = 1.89627037
             hor_size = 3.3656623436200968
         elif which == 5:  # IronMan
-            model_path = root_path + "IronMan.usda/IronMan_robopt.usda"
+            model_path = root_path + "IronMan/IronMan.usda"
             ground_height = -0.84514405
             top_height = 1.98352743
             hor_size = 1.688288111918465
         elif which == 6:  # A1000
-            model_path = root_path + "A1000.usda/A1000_robopt.usda"
+            model_path = root_path + "A1000/A1000.usda"
             ground_height = -0.50427432
             top_height = 1.81120916
             hor_size = 1.9884896789039248
