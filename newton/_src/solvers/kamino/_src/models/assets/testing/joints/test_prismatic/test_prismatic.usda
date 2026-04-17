@@ -1,12 +1,12 @@
 #usda 1.0
 (
-    defaultPrim = "test_prismatic_robopt"
+    defaultPrim = "test_prismatic"
     kilogramsPerUnit = 1
     metersPerUnit = 1
     upAxis = "Z"
 )
 
-def Xform "test_prismatic_robopt"
+def Xform "test_prismatic"
 {
     def Scope "RigidBodies"
     {
@@ -95,7 +95,7 @@ def Xform "test_prismatic_robopt"
             }
         )
         {
-            rel physics:body1 = </test_prismatic_robopt/RigidBodies/rb_a>
+            rel physics:body1 = </test_prismatic/RigidBodies/rb_a>
             point3f physics:localPos0 = (-0.015560065, -0.084845915, -0.005744456)
             point3f physics:localPos1 = (0, 0, 0)
             quatf physics:localRot0 = (1, 0, 0, 0)
@@ -109,8 +109,8 @@ def Xform "test_prismatic_robopt"
         )
         {
             uniform token physics:axis = "X"
-            rel physics:body0 = </test_prismatic_robopt/RigidBodies/rb_a>
-            rel physics:body1 = </test_prismatic_robopt/RigidBodies/rb_b>
+            rel physics:body0 = </test_prismatic/RigidBodies/rb_a>
+            rel physics:body1 = </test_prismatic/RigidBodies/rb_b>
             point3f physics:localPos0 = (0.028440142, 0.028370602, 0.014420309)
             point3f physics:localPos1 = (-0.028440142, -0.028370602, -0.014420309)
             quatf physics:localRot0 = (0.9106337, -0.092164785, -0.21038987, 0.3434939)
@@ -129,7 +129,7 @@ def Xform "test_prismatic_robopt"
     {
         def PhysicsCollisionGroup "DefaultGroup"
         {
-            prepend rel collection:colliders:includes = </test_prismatic_robopt>
+            prepend rel collection:colliders:includes = </test_prismatic>
         }
     }
 }

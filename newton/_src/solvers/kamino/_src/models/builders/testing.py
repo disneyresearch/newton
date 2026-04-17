@@ -1583,7 +1583,7 @@ def build_all_joints_test_model(
     # Create a new builder to populate
     _builder = ModelBuilderKamino(default_world=False)
 
-    # Add all single-joint examples
+    # Add a new world for each joint type
     folder_path = os.path.join(utils.get_testing_usd_assets_path(), "joints")
     joint_names = ["cartesian", "cylindrical", "fixed", "prismatic", "revolute", "spherical", "universal"]
     for name in joint_names:

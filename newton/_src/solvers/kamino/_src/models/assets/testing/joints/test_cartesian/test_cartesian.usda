@@ -1,12 +1,12 @@
 #usda 1.0
 (
-    defaultPrim = "test_cartesian_robopt"
+    defaultPrim = "test_cartesian"
     kilogramsPerUnit = 1
     metersPerUnit = 1
     upAxis = "Z"
 )
 
-def Xform "test_cartesian_robopt"
+def Xform "test_cartesian"
 {
     def Scope "RigidBodies"
     {
@@ -95,7 +95,7 @@ def Xform "test_cartesian_robopt"
             }
         )
         {
-            rel physics:body1 = </test_cartesian_robopt/RigidBodies/rb_a>
+            rel physics:body1 = </test_cartesian/RigidBodies/rb_a>
             point3f physics:localPos0 = (-0.045637775, -0.0062773717, -0.009750767)
             point3f physics:localPos1 = (0, 0, 0)
             quatf physics:localRot0 = (1, 0, 0, 0)
@@ -118,8 +118,8 @@ def Xform "test_cartesian_robopt"
             ]
         )
         {
-            rel physics:body0 = </test_cartesian_robopt/RigidBodies/rb_a>
-            rel physics:body1 = </test_cartesian_robopt/RigidBodies/rb_b>
+            rel physics:body0 = </test_cartesian/RigidBodies/rb_a>
+            rel physics:body1 = </test_cartesian/RigidBodies/rb_b>
             point3f physics:localPos0 = (0.035022832, 0.0063818935, 0.03343065)
             point3f physics:localPos1 = (-0.038406774, 0.013255306, -0.0021680365)
             quatf physics:localRot0 = (-0.0000039931215, 0.9046219, 0.1586606, -0.39558315)
@@ -159,7 +159,7 @@ def Xform "test_cartesian_robopt"
     {
         def PhysicsCollisionGroup "DefaultGroup"
         {
-            prepend rel collection:colliders:includes = </test_cartesian_robopt>
+            prepend rel collection:colliders:includes = </test_cartesian>
         }
     }
 }

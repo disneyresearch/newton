@@ -1,12 +1,12 @@
 #usda 1.0
 (
-    defaultPrim = "test_revolute_robopt"
+    defaultPrim = "test_revolute"
     kilogramsPerUnit = 1
     metersPerUnit = 1
     upAxis = "Z"
 )
 
-def Xform "test_revolute_robopt"
+def Xform "test_revolute"
 {
     def Scope "RigidBodies"
     {
@@ -95,7 +95,7 @@ def Xform "test_revolute_robopt"
             }
         )
         {
-            rel physics:body1 = </test_revolute_robopt/RigidBodies/rb_a>
+            rel physics:body1 = </test_revolute/RigidBodies/rb_a>
             point3f physics:localPos0 = (-0.05800822, 0.00433066, 0.0015105914)
             point3f physics:localPos1 = (0, 0, 0)
             quatf physics:localRot0 = (1, 0, 0, 0)
@@ -109,8 +109,8 @@ def Xform "test_revolute_robopt"
         )
         {
             uniform token physics:axis = "X"
-            rel physics:body0 = </test_revolute_robopt/RigidBodies/rb_a>
-            rel physics:body1 = </test_revolute_robopt/RigidBodies/rb_b>
+            rel physics:body0 = </test_revolute/RigidBodies/rb_a>
+            rel physics:body1 = </test_revolute/RigidBodies/rb_b>
             point3f physics:localPos0 = (0.028101623, 0.027762767, 0.014616199)
             point3f physics:localPos1 = (-0.03832078, 0.015037325, -0.008916416)
             quatf physics:localRot0 = (-0.5109887, -0.28312114, 0.7767406, -0.2353869)
@@ -126,7 +126,7 @@ def Xform "test_revolute_robopt"
     {
         def PhysicsCollisionGroup "DefaultGroup"
         {
-            prepend rel collection:colliders:includes = </test_revolute_robopt>
+            prepend rel collection:colliders:includes = </test_revolute>
         }
     }
 }

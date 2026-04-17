@@ -1,12 +1,12 @@
 #usda 1.0
 (
-    defaultPrim = "test_fixed_robopt"
+    defaultPrim = "test_fixed"
     kilogramsPerUnit = 1
     metersPerUnit = 1
     upAxis = "Z"
 )
 
-def Xform "test_fixed_robopt"
+def Xform "test_fixed"
 {
     def Scope "RigidBodies"
     {
@@ -95,7 +95,7 @@ def Xform "test_fixed_robopt"
             }
         )
         {
-            rel physics:body1 = </test_fixed_robopt/RigidBodies/rb_a>
+            rel physics:body1 = </test_fixed/RigidBodies/rb_a>
             point3f physics:localPos0 = (-0.05, 0, 0)
             point3f physics:localPos1 = (0, 0, 0)
             quatf physics:localRot0 = (1, 0, 0, 0)
@@ -108,8 +108,8 @@ def Xform "test_fixed_robopt"
             }
         )
         {
-            rel physics:body0 = </test_fixed_robopt/RigidBodies/rb_a>
-            rel physics:body1 = </test_fixed_robopt/RigidBodies/rb_b>
+            rel physics:body0 = </test_fixed/RigidBodies/rb_a>
+            rel physics:body1 = </test_fixed/RigidBodies/rb_b>
             point3f physics:localPos0 = (0.031888545, 0.022798158, 0.031038119)
             point3f physics:localPos1 = (-0.027008815, -0.00018201985, 0.043662645)
             quatf physics:localRot0 = (1, 0, 0, 0)
@@ -125,7 +125,7 @@ def Xform "test_fixed_robopt"
     {
         def PhysicsCollisionGroup "DefaultGroup"
         {
-            prepend rel collection:colliders:includes = </test_fixed_robopt>
+            prepend rel collection:colliders:includes = </test_fixed>
         }
     }
 }

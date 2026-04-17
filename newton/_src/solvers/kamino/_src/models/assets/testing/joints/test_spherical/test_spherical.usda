@@ -1,12 +1,12 @@
 #usda 1.0
 (
-    defaultPrim = "test_spherical_robopt"
+    defaultPrim = "test_spherical"
     kilogramsPerUnit = 1
     metersPerUnit = 1
     upAxis = "Z"
 )
 
-def Xform "test_spherical_robopt"
+def Xform "test_spherical"
 {
     def Scope "RigidBodies"
     {
@@ -95,7 +95,7 @@ def Xform "test_spherical_robopt"
             }
         )
         {
-            rel physics:body1 = </test_spherical_robopt/RigidBodies/rb_a>
+            rel physics:body1 = </test_spherical/RigidBodies/rb_a>
             point3f physics:localPos0 = (-0.04699937, -0.0058051096, -0.0006632232)
             point3f physics:localPos1 = (0, 0, 0)
             quatf physics:localRot0 = (1, 0, 0, 0)
@@ -108,8 +108,8 @@ def Xform "test_spherical_robopt"
             }
         )
         {
-            rel physics:body0 = </test_spherical_robopt/RigidBodies/rb_a>
-            rel physics:body1 = </test_spherical_robopt/RigidBodies/rb_b>
+            rel physics:body0 = </test_spherical/RigidBodies/rb_a>
+            rel physics:body1 = </test_spherical/RigidBodies/rb_b>
             point3f physics:localPos0 = (0.04087109, 0.026364202, 0.003012062)
             point3f physics:localPos1 = (-0.028317736, -0.02745917, 0.028627597)
             quatf physics:localRot0 = (1, 0, 0, 0)
@@ -125,7 +125,7 @@ def Xform "test_spherical_robopt"
     {
         def PhysicsCollisionGroup "DefaultGroup"
         {
-            prepend rel collection:colliders:includes = </test_spherical_robopt>
+            prepend rel collection:colliders:includes = </test_spherical>
         }
     }
 }
