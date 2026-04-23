@@ -33,6 +33,8 @@ from newton._src.solvers.kamino._src.utils.io.usd import USDImporter
 from newton._src.solvers.kamino._src.utils.sim import SimulationLogger, Simulator, ViewerKamino
 from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
 
+KAMINO_ASSETS_DISNEY_PATH = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/"
+
 ###
 # Example class
 ###
@@ -73,7 +75,7 @@ class Example:
         self.logging: bool = logging
 
         # Pick model
-        root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
+        root_path = os.path.join(KAMINO_ASSETS_DISNEY_PATH, "usda/")
         which = 0
         if which == 0:  # BDX (fixed pelvis)
             model_path = root_path + "BDX_fixed_pelvis/BDX_fixed_pelvis.usda"

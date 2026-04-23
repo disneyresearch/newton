@@ -41,6 +41,8 @@ from newton._src.solvers.kamino.examples import get_examples_output_path, run_he
 
 wp.set_module_options({"enable_backward": False})
 
+KAMINO_ASSETS_DISNEY_PATH = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/"
+
 
 ###
 # Kernels
@@ -51,14 +53,10 @@ wp.set_module_options({"enable_backward": False})
 def _pd_control_callback(
     # Inputs:
     decimation: int32,
-    model_info_joint_coords_offset: wp.array(dtype=int32),
-    model_info_joint_dofs_offset: wp.array(dtype=int32),
     model_info_joint_actuated_coords_offset: wp.array(dtype=int32),
     model_info_joint_actuated_dofs_offset: wp.array(dtype=int32),
     model_joints_wid: wp.array(dtype=int32),
     model_joints_act_type: wp.array(dtype=int32),
-    model_joint_num_coords: wp.array(dtype=int32),
-    model_joint_num_dofs: wp.array(dtype=int32),
     model_joint_coords_offset: wp.array(dtype=int32),
     model_joint_dofs_offset: wp.array(dtype=int32),
     model_joint_actuated_coords_offset: wp.array(dtype=int32),
@@ -93,27 +91,15 @@ def _pd_control_callback(
         return
 
     # Retrieve joint-specific mode info
-    num_coords_j = model_joint_num_coords[jid]
-    num_dofs_j = model_joint_num_dofs[jid]
     coords_offset_j = model_joint_coords_offset[jid]
+    num_coords_j = model_joint_coords_offset[jid + 1] - coords_offset_j
     dofs_offset_j = model_joint_dofs_offset[jid]
-    actuated_coords_offset_j = model_joint_actuated_coords_offset[jid]
-    actuated_dofs_offset_j = model_joint_actuated_dofs_offset[jid]
-
-    # Retrieve the offset of the world's joints in the global DoF vector
-    world_coords_offset = model_info_joint_coords_offset[wid]
-    world_dofs_offset = model_info_joint_dofs_offset[wid]
-    world_actuated_coords_offset = model_info_joint_actuated_coords_offset[wid]
-    world_actuated_dofs_offset = model_info_joint_actuated_dofs_offset[wid]
+    num_dofs_j = model_joint_dofs_offset[jid + 1] - dofs_offset_j
+    actuated_coords_offset_j = model_joint_actuated_coords_offset[jid] - model_info_joint_actuated_coords_offset[wid]
+    actuated_dofs_offset_j = model_joint_actuated_dofs_offset[jid] - model_info_joint_actuated_dofs_offset[wid]
 
     # Retrieve the current frame of the animation reference for the world
     frame = animation_frame[wid]
-
-    # Compute the global DoF offset of the joint
-    coords_offset_j += world_coords_offset
-    dofs_offset_j += world_dofs_offset
-    actuated_coords_offset_j += world_actuated_coords_offset
-    actuated_dofs_offset_j += world_actuated_dofs_offset
 
     # Copy the joint reference coordinates and velocities
     # from the animation data to the controller data
@@ -125,7 +111,7 @@ def _pd_control_callback(
         joint_dof_index = dofs_offset_j + dof
         actuator_dof_index = actuated_dofs_offset_j + dof
         control_dq_j_ref[joint_dof_index] = animation_dq_j_ref[frame, actuator_dof_index]
-        control_tau_j_ref[joint_coord_index] = 0.0  # No feed-forward term in this example
+        control_tau_j_ref[joint_dof_index] = 0.0  # No feed-forward term in this example
 
 
 ###
@@ -140,14 +126,10 @@ def pd_control_callback(sim: Simulator, animation: AnimationJointReference, deci
         inputs=[
             # Inputs
             int32(decimation),
-            sim.model.info.joint_coords_offset,
-            sim.model.info.joint_dofs_offset,
             sim.model.info.joint_actuated_coords_offset,
             sim.model.info.joint_actuated_dofs_offset,
             sim.model.joints.wid,
             sim.model.joints.act_type,
-            sim.model.joints.num_coords,
-            sim.model.joints.num_dofs,
             sim.model.joints.coords_offset,
             sim.model.joints.dofs_offset,
             sim.model.joints.actuated_coords_offset,
@@ -203,7 +185,7 @@ class Example:
         self.implicit_pd: bool = implicit_pd
 
         # Load the Iron Man USD and add it to the builder
-        root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
+        root_path = os.path.join(KAMINO_ASSETS_DISNEY_PATH, "usda/")
         model_name = "IronMan"  # Full model
         # model_name = "iron_man_no_hands"  # Debug version without hands
         # model_name = "iron_man_left_hand"  # Debug version without only the left hand
@@ -449,13 +431,10 @@ class Example:
             self.joint_tau_ref_data = []
             a_j_np = self.sim.solver._model.joints.a_j.numpy()
             joint_dof_offset_np = self.sim.model.joints.dofs_offset.numpy()
-            joint_wid_np = self.sim.model.joints.wid.numpy()
-            world_dof_offset_np = self.sim.model.info.joint_dofs_offset.numpy()
-            joint_total_dof_offset_np = joint_dof_offset_np + np.take(world_dof_offset_np, joint_wid_np)
             joint_num_dyn_cts_np = self.sim.model.joints.num_dynamic_cts.numpy()
             self.dyn_dof_indices = []
             for i in range(self.sim.model.size.sum_of_num_joints):
-                offset = joint_total_dof_offset_np[i]
+                offset = joint_dof_offset_np[i]
                 for j in range(joint_num_dyn_cts_np[i]):
                     self.dyn_dof_indices.append(offset + j)
             self.a_j_np = np.take(a_j_np, self.dyn_dof_indices)

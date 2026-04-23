@@ -41,6 +41,8 @@ from newton._src.solvers.kamino.examples import get_examples_output_path, run_he
 
 wp.set_module_options({"enable_backward": False})
 
+KAMINO_ASSETS_DISNEY_PATH = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/"
+
 
 ###
 # Kernels
@@ -51,14 +53,10 @@ wp.set_module_options({"enable_backward": False})
 def _pd_control_callback(
     # Inputs:
     decimation: int32,
-    model_info_joint_coords_offset: wp.array(dtype=int32),
-    model_info_joint_dofs_offset: wp.array(dtype=int32),
     model_info_joint_actuated_coords_offset: wp.array(dtype=int32),
     model_info_joint_actuated_dofs_offset: wp.array(dtype=int32),
     model_joints_wid: wp.array(dtype=int32),
     model_joints_act_type: wp.array(dtype=int32),
-    model_joint_num_coords: wp.array(dtype=int32),
-    model_joint_num_dofs: wp.array(dtype=int32),
     model_joint_coords_offset: wp.array(dtype=int32),
     model_joint_dofs_offset: wp.array(dtype=int32),
     model_joint_actuated_coords_offset: wp.array(dtype=int32),
@@ -93,27 +91,15 @@ def _pd_control_callback(
         return
 
     # Retrieve joint-specific mode info
-    num_coords_j = model_joint_num_coords[jid]
-    num_dofs_j = model_joint_num_dofs[jid]
     coords_offset_j = model_joint_coords_offset[jid]
+    num_coords_j = model_joint_coords_offset[jid + 1] - coords_offset_j
     dofs_offset_j = model_joint_dofs_offset[jid]
-    actuated_coords_offset_j = model_joint_actuated_coords_offset[jid]
-    actuated_dofs_offset_j = model_joint_actuated_dofs_offset[jid]
-
-    # Retrieve the offset of the world's joints in the global DoF vector
-    world_coords_offset = model_info_joint_coords_offset[wid]
-    world_dofs_offset = model_info_joint_dofs_offset[wid]
-    world_actuated_coords_offset = model_info_joint_actuated_coords_offset[wid]
-    world_actuated_dofs_offset = model_info_joint_actuated_dofs_offset[wid]
+    num_dofs_j = model_joint_dofs_offset[jid + 1] - dofs_offset_j
+    actuated_coords_offset_j = model_joint_actuated_coords_offset[jid] - model_info_joint_actuated_coords_offset[wid]
+    actuated_dofs_offset_j = model_joint_actuated_dofs_offset[jid] - model_info_joint_actuated_dofs_offset[wid]
 
     # Retrieve the current frame of the animation reference for the world
     frame = animation_frame[wid]
-
-    # Compute the global DoF offset of the joint
-    coords_offset_j += world_coords_offset
-    dofs_offset_j += world_dofs_offset
-    actuated_coords_offset_j += world_actuated_coords_offset
-    actuated_dofs_offset_j += world_actuated_dofs_offset
 
     # Copy the joint reference coordinates and velocities
     # from the animation data to the controller data
@@ -125,7 +111,7 @@ def _pd_control_callback(
         joint_dof_index = dofs_offset_j + dof
         actuator_dof_index = actuated_dofs_offset_j + dof
         control_dq_j_ref[joint_dof_index] = animation_dq_j_ref[frame, actuator_dof_index]
-        control_tau_j_ref[joint_coord_index] = 0.0  # No feed-forward term in this example
+        control_tau_j_ref[joint_dof_index] = 0.0  # No feed-forward term in this example
 
 
 ###
@@ -140,14 +126,10 @@ def pd_control_callback(sim: Simulator, animation: AnimationJointReference, deci
         inputs=[
             # Inputs
             int32(decimation),
-            sim.model.info.joint_coords_offset,
-            sim.model.info.joint_dofs_offset,
             sim.model.info.joint_actuated_coords_offset,
             sim.model.info.joint_actuated_dofs_offset,
             sim.model.joints.wid,
             sim.model.joints.act_type,
-            sim.model.joints.num_coords,
-            sim.model.joints.num_dofs,
             sim.model.joints.coords_offset,
             sim.model.joints.dofs_offset,
             sim.model.joints.actuated_coords_offset,
@@ -188,10 +170,12 @@ class Example:
         async_save: bool = False,
     ):
         # Initialize target frames per second and corresponding time-steps
-        self.fps = 100
-        self.sim_dt = 0.01 if implicit_pd else 0.001
+        self.fps = 50
         self.frame_dt = 1.0 / self.fps
-        self.sim_substeps = max(1, round(self.frame_dt / self.sim_dt))
+        target_sim_dt = 0.01 if implicit_pd else 0.001
+        self.sim_substeps = max(1, round(self.frame_dt / target_sim_dt))
+        self.sim_dt = self.frame_dt / self.sim_substeps
+        msg.info(f"Using sim_dt = {self.sim_dt} ({self.sim_substeps} substeps per frame)")
         self.max_steps = max_steps
 
         # Cache the device and other internal flags
@@ -201,8 +185,8 @@ class Example:
         self.implicit_pd: bool = implicit_pd
 
         # Load the Kansas USD and add it to the builder
-        root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
-        model_path = root_path + "Kansas.usda/Kansas_robopt_with_gains.usda"
+        root_path = os.path.join(KAMINO_ASSETS_DISNEY_PATH, "usda/")
+        model_path = root_path + "Kansas/Kansas.usda"
         ground_height = -0.58129031
         top_height = 1.78313203
         hor_size = 2.3935657183743704
@@ -228,59 +212,65 @@ class Example:
                 add_ground_box(self.builder, world_index=w, z_offset=ground_height)
 
         # Set gravity
-        gravity = False
+        gravity = True
         for w in range(self.builder.num_worlds):
             self.builder.gravity[w].enabled = gravity
 
-        # Set joint armatures, and verify that correct gains were loaded from the USD file
-        for joint in (joint_ for joints in self.builder.joints for joint_ in joints):
+        # Set joint gains
+        joint_gains = {}
+        for joint in self.builder.joints[0]:
+            if joint.is_actuated:
+                joint_gains[joint.name] = (0.0, 0.0)  # K_p, K_d
+        for joint_name in joint_gains:
+            if "Foresway" in joint_name:
+                joint_gains[joint_name] = (50000.0, 9000.0)
+            elif "Body" in joint_name:
+                joint_gains[joint_name] = (5000.0, 700.0)
+            elif "Foot" in joint_name:
+                joint_gains[joint_name] = (5000.0, 700.0)
+            elif "Torso" in joint_name:
+                joint_gains[joint_name] = (600.0, 150.0)
+            elif "Pelvis" in joint_name:
+                joint_gains[joint_name] = (2000.0, 50.0)
+            elif "Knee" in joint_name:
+                joint_gains[joint_name] = (300.0, 8.0)
+            elif "Shoe" in joint_name:
+                joint_gains[joint_name] = (300.0, 8.0)
+            elif "Head" in joint_name:
+                joint_gains[joint_name] = (200.0, 5.0)
+            elif "Shoulder" in joint_name:
+                joint_gains[joint_name] = (1000.0, 45.0)
+            elif "Scapula" in joint_name:
+                joint_gains[joint_name] = (1000.0, 45.0)
+            elif "Arm" in joint_name:
+                joint_gains[joint_name] = (400.0, 12.0)
+            elif "Elbow" in joint_name:
+                joint_gains[joint_name] = (300.0, 8.0)
+            elif "Wrist" in joint_name:
+                joint_gains[joint_name] = (50.0, 5.0)
+            else:
+                raise AssertionError(f"Missing gains for joint: {joint_name}")
+
+        # Flat list version of K_p, K_d (for a single world)
+        K_p_single_world = []
+        K_d_single_world = []
+        for joint in self.builder.joints[0]:
+            if not joint.is_actuated:
+                continue
+            gains = joint_gains[joint.name]
+            K_p_single_world.append(gains[0])
+            K_d_single_world.append(gains[1])
+        print(K_p_single_world)
+        print(K_d_single_world)
+
+        # Set joint armatures and gains for dynamic joints
+        for joint in self.builder.all_joints:
             if joint.is_dynamic or joint.is_implicit_pd:
                 joint.a_j = [1e-5]  # [0.011]  # Set joint armature according to Dynamixel XH540-V150 specs
                 joint.b_j = [1e-5]  # [0.044]  # Set joint damping according to Dynamixel XH540-V150 specs
-                joint.k_p_j[0] = 100.0
-                joint.k_d_j[0] = 100000.0
-                if (
-                    "Arm" in joint.name
-                    or "Shoe" in joint.name
-                    or "Shoulder" in joint.name
-                    or "Scapula" in joint.name
-                    or "Elbow" in joint.name
-                    or "Wrist" in joint.name
-                ):
-                    joint.k_p_j[0] = 0.0
-                    joint.k_d_j[0] = 0.0
-                continue
-                if "Foresway" in joint.name:
-                    joint.k_p_j[0] = 150.0
-                    joint.k_d_j[0] = 10.0
-                elif "Body" in joint.name or "Foot" in joint.name:
-                    joint.k_p_j[0] = 100.0
-                    joint.k_d_j[0] = 5.0
-                elif "Shoe" in joint.name:
-                    joint.k_p_j[0] = 10.0
-                    joint.k_d_j[0] = 5.0
-                elif "Knee" in joint.name:
-                    joint.k_p_j[0] = 50.0
-                    joint.k_d_j[0] = 10.0
-                elif "Pelvis" in joint.name:
-                    joint.k_p_j[0] = 100.0
-                    joint.k_d_j[0] = 10.0
-                elif "Torso" in joint.name:
-                    joint.k_p_j[0] = 50.0
-                    joint.k_d_j[0] = 10.0
-                elif (
-                    "Arm" in joint.name or "Shoulder" in joint.name or "Scapula" in joint.name or "Elbow" in joint.name
-                ):
-                    joint.k_p_j[0] = 50.0
-                    joint.k_d_j[0] = 10.0
-                elif "Wrist" in joint.name:
-                    joint.k_p_j[0] = 5.0
-                    joint.k_d_j[0] = 10.0
-                elif "Head" in joint.name:
-                    joint.k_p_j[0] = 30.0
-                    joint.k_d_j[0] = 5.0
-                else:
-                    assert False  # noqa B011
+                gains = joint_gains[joint.name]
+                joint.k_p_j[0] = gains[0]
+                joint.k_d_j[0] = gains[1]
 
         # Set solver config
         config = Simulator.Config()
@@ -310,13 +300,6 @@ class Example:
         config.solver.linear_solver_kwargs = {"maxiter": linear_solver_maxiter} if linear_solver_maxiter > 0 else {}
         config.solver.avoid_graph_conditionals = avoid_graph_conditionals
         config.solver.angular_velocity_damping = 0.0
-
-        self.record_joint_q = False
-        if self.record_joint_q:
-            self.joint_q_data = []
-            self.joint_q_ref_data = []
-            self.joint_dq_data = []
-            self.joint_dq_ref_data = []
 
         # Create a simulator
         msg.notif("Building the simulator...")
@@ -349,9 +332,10 @@ class Example:
 
         # Create a joint-space PID controller
         njaq = self.sim.model.size.sum_of_num_actuated_joint_dofs
-        K_p = 80.0 * np.ones(njaq, dtype=np.float32)
-        K_d = 0.1 * np.ones(njaq, dtype=np.float32)
-        K_i = 0.01 * np.ones(njaq, dtype=np.float32)
+        K_p = np.array(num_worlds * K_p_single_world, dtype=np.float32)
+        K_d = np.array(num_worlds * K_d_single_world, dtype=np.float32)
+        assert len(K_p) == njaq and len(K_d) == njaq
+        K_i = 0.0 * np.ones(njaq, dtype=np.float32)  # 0.01 initially
         decimation = 1 * np.ones(self.sim.model.size.num_worlds, dtype=np.int32)
         self.controller = JointSpacePIDController(
             model=self.sim.model, K_p=K_p, K_i=K_i, K_d=K_d, decimation=decimation, device=device
@@ -419,6 +403,24 @@ class Example:
                 wp.vec3f(0.5 * np.sqrt(2) * camera_dist, 0.5 * np.sqrt(2) * camera_dist, camera_height), 0.0, -135.0
             )
 
+        self.record_joint_q = False
+        if self.record_joint_q:
+            self.joint_q_data = []
+            self.joint_q_ref_data = []
+            self.joint_dq_data = []
+            self.joint_dq_ref_data = []
+            self.joint_tau_data = []
+            self.joint_tau_ref_data = []
+            a_j_np = self.sim.solver._model.joints.a_j.numpy()
+            joint_dof_offset_np = self.sim.model.joints.dofs_offset.numpy()
+            joint_num_dyn_cts_np = self.sim.model.joints.num_dynamic_cts.numpy()
+            self.dyn_dof_indices = []
+            for i in range(self.sim.model.size.sum_of_num_joints):
+                offset = joint_dof_offset_np[i]
+                for j in range(joint_num_dyn_cts_np[i]):
+                    self.dyn_dof_indices.append(offset + j)
+            self.a_j_np = np.take(a_j_np, self.dyn_dof_indices)
+
         # Declare and initialize the optional computation graphs
         # NOTE: These are used for most efficient GPU runtime
         self.reset_graph = None
@@ -433,6 +435,22 @@ class Example:
 
         # Capture CUDA graph if requested and available
         self.capture()
+
+    def record_data(self):
+        assert self.record_joint_q
+        m_j_np = self.sim.solver.data.joints.m_j.numpy()
+        dq_b_j_np = self.sim.solver.data.joints.dq_b_j.numpy()
+        h_j_np = m_j_np * dq_b_j_np
+        dq_j_np = self.sim.solver.data.joints.dq_j.numpy()
+        dq_j_dyn_np = np.take(dq_j_np, self.dyn_dof_indices)
+        tau_j_np = (1.0 / self.sim_dt) * (h_j_np - self.a_j_np * dq_j_dyn_np)
+
+        self.joint_q_data.append(self.sim.solver.data.joints.q_j.numpy())
+        self.joint_q_ref_data.append(self.sim.solver.data.joints.q_j_ref.numpy())
+        self.joint_dq_data.append(dq_j_np)
+        self.joint_dq_ref_data.append(self.sim.solver.data.joints.dq_j_ref.numpy())
+        self.joint_tau_data.append(tau_j_np)
+        self.joint_tau_ref_data.append(self.sim.data.control.tau_j_ref.numpy())
 
     def capture(self):
         """Capture CUDA graph if requested and available."""
@@ -466,6 +484,13 @@ class Example:
         if not self.use_cuda_graph and self.logging:
             self.logger.reset()
             self.logger.log()
+        if self.record_joint_q:
+            self.joint_q_data = []
+            self.joint_q_ref_data = []
+            self.joint_dq_data = []
+            self.joint_dq_ref_data = []
+            self.joint_tau_data = []
+            self.joint_tau_ref_data = []
 
     def step_once(self):
         """Run the simulation for a single time-step."""
@@ -475,6 +500,8 @@ class Example:
             self.sim.step()
         if not self.use_cuda_graph and self.logging:
             self.logger.log()
+        if self.record_joint_q:
+            self.record_data()
 
     def step(self):
         """Step the simulation."""
@@ -483,10 +510,7 @@ class Example:
         else:
             self.simulate()
         if self.record_joint_q:
-            self.joint_q_data.append(self.sim.solver.data.joints.q_j.numpy())
-            self.joint_q_ref_data.append(self.sim.solver.data.joints.q_j_ref.numpy())
-            self.joint_dq_data.append(self.sim.solver.data.joints.dq_j.numpy())
-            self.joint_dq_ref_data.append(self.sim.solver.data.joints.dq_j_ref.numpy())
+            self.record_data()
 
     def render(self):
         """Render the current frame."""
@@ -516,6 +540,8 @@ class Example:
             np.save(os.path.join(path, "joint_q_ref_data.npy"), np.array(self.joint_q_ref_data))
             np.save(os.path.join(path, "joint_dq_data.npy"), np.array(self.joint_dq_data))
             np.save(os.path.join(path, "joint_dq_ref_data.npy"), np.array(self.joint_dq_ref_data))
+            np.save(os.path.join(path, "joint_tau_data.npy"), np.array(self.joint_tau_data))
+            np.save(os.path.join(path, "joint_tau_ref_data.npy"), np.array(self.joint_tau_ref_data))
 
         # Optionally plot the logged simulation data
         if self.logging:
@@ -558,7 +584,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--ground", action=argparse.BooleanOptionalAction, default=True, help="Adds a ground plane to the simulation"
     )
-    parser.add_argument("--cuda-graph", action=argparse.BooleanOptionalAction, default=False, help="Use CUDA graphs")
+    parser.add_argument("--cuda-graph", action=argparse.BooleanOptionalAction, default=True, help="Use CUDA graphs")
     parser.add_argument("--clear-cache", action=argparse.BooleanOptionalAction, default=False, help="Clear warp cache")
     parser.add_argument(
         "--logging", action=argparse.BooleanOptionalAction, default=True, help="Enable logging of simulation data"
@@ -571,7 +597,7 @@ if __name__ == "__main__":
         "--record",
         type=str,
         choices=["sync", "async"],
-        default=None,
+        default="async",
         help="Enable frame recording: 'sync' for synchronous, 'async' for asynchronous (non-blocking)",
     )
     parser.add_argument(

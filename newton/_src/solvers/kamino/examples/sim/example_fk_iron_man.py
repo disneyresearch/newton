@@ -30,6 +30,7 @@ from newton._src.solvers.kamino._src.models.builders.utils import (
 from newton._src.solvers.kamino._src.utils import logger as msg
 from newton._src.solvers.kamino._src.utils.io.usd import USDImporter
 from newton._src.solvers.kamino._src.utils.sim import SimulationLogger, Simulator, ViewerKamino
+from newton._src.solvers.kamino.config import ForwardKinematicsSolverConfig
 from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
 
 ###
@@ -38,6 +39,7 @@ from newton._src.solvers.kamino.examples import get_examples_output_path, run_he
 
 wp.set_module_options({"enable_backward": False})
 
+KAMINO_ASSETS_DISNEY_PATH = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/"
 
 ###
 # Example class
@@ -76,8 +78,13 @@ class Example:
         self.implicit_pd: bool = implicit_pd
 
         # Load the Iron Man USD and add it to the builder
-        root_path = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/kamino-assets-disney/usda/"
-        model_path = root_path + "IronMan_v1.usda/IronMan_v1_robopt.usda"
+        root_path = os.path.join(KAMINO_ASSETS_DISNEY_PATH, "usda/")
+        model_name = "IronMan"  # Full model
+        # model_name = "iron_man_no_hands"  # Debug version without hands
+        # model_name = "iron_man_left_hand"  # Debug version without only the left hand
+        # model_name = "iron_man_right_hand"  # Debug version without only the right hand
+        model_dir_path = os.path.join(root_path, model_name)
+        model_path = os.path.join(model_dir_path, f"{model_name}.usda")
         ground_height = -0.84514405
         top_height = 1.98352743
         hor_size = 1.688288111918465
@@ -109,6 +116,7 @@ class Example:
         config = Simulator.Config()
         config.dt = self.sim_dt
         config.solver.use_fk_solver = True
+        config.solver.fk = ForwardKinematicsSolverConfig()
         config.solver.fk.reset_state = False
 
         # Create a simulator
@@ -122,10 +130,7 @@ class Example:
         )
 
         # Load animation data for Iron Man
-        animation_asset = os.path.join(
-            root_path, "../robopt/IronMan/animation/iron_man_animation_show_generalized_positions_100fps.npy"
-        )
-        # animation_asset = os.path.join(root_path, "../robopt/IronMan/animation/iron_man_animation_resampled_100fps.npy")
+        animation_asset = os.path.join(model_dir_path, "animation_100fps.npy")
         self.animation_np = np.load(animation_asset, allow_pickle=True)
         msg.debug("animation_np (shape={%s}):\n{%s}\n", self.animation_np.shape, self.animation_np)
 
