@@ -846,6 +846,14 @@ class ForwardKinematicsSolverConfig:
     Defaults to `True`.
     """
 
+    use_incremental_solve: bool = True
+    """
+    Whether to automatically split large steps in actuator coordinates into smaller steps
+    in the FK solve, to improve the solver's robustness for a mild added cost.
+    Changes to this setting after the solver's initialization lead to undefined behavior.
+    Defaults to `True`.
+    """
+
     @override
     @staticmethod
     def register_custom_attributes(builder: ModelBuilder) -> None:
