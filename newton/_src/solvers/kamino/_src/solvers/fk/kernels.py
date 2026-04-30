@@ -81,11 +81,14 @@ class block_type(BlockDType(dtype=wp.float32, shape=(7,)).warp_type):
 
 
 @wp.func
-def read_quat_from_array(array: wp.array(dtype=wp.float32), offset: int) -> wp.quatf:
+def read_quat_from_array(array: wp.array(dtype=wp.float32), offset: int, normalize: bool) -> wp.quatf:
     """
     Utility function to read a quaternion from a flat array
     """
-    return wp.quatf(array[offset], array[offset + 1], array[offset + 2], array[offset + 3])
+    q = wp.quatf(array[offset], array[offset + 1], array[offset + 2], array[offset + 3])
+    if normalize:
+        return wp.normalize(q)
+    return q
 
 
 ###
@@ -358,7 +361,7 @@ def _correct_joint_angle(angle: wp.float32, angle_ref: wp.float32) -> wp.float32
 @wp.func
 def _correct_joint_quaternion(quat: wp.vec4f, quat_ref: wp.vec4f) -> wp.vec4f:
     """Function flipping the sign of a quaternion if needed, so it is the closest to a reference."""
-    if squared_norm(quat + quat_ref) > squared_norm(quat - quat_ref):
+    if squared_norm(quat + quat_ref) < squared_norm(quat - quat_ref):
         return -quat
     return quat
 
@@ -564,6 +567,7 @@ def _eval_position_control_transformations(
     actuated_coords_offset: wp.array(dtype=wp.int32),
     joints_X: wp.array(dtype=wp.mat33f),
     actuators_q: wp.array(dtype=wp.float32),
+    normalize_quaternions: wp.bool,
     # Outputs
     pos_control_transforms: wp.array(dtype=wp.transformf),
 ):
@@ -581,6 +585,7 @@ def _eval_position_control_transformations(
         actuated_coords_offset: Joint first actuated coordinate id, among all actuated coordinates in all worlds
         joints_X: Joint frame (local axes, valid both on base and follower)
         actuators_q: Actuated coordinates
+        normalize_quaternions: Whether to normalize quaternions in actuators_q (else unit length is assumed)
     Outputs:
         pos_control_transforms: Joint position-control transformation
     """
@@ -615,7 +620,7 @@ def _eval_position_control_transformations(
                 t[1] = actuators_q[offset_q_j + 1]
                 t[2] = actuators_q[offset_q_j + 2]
                 q_X = wp.quat_from_matrix(X)
-                q_loc = read_quat_from_array(actuators_q, offset_q_j + 3)
+                q_loc = read_quat_from_array(actuators_q, offset_q_j + 3, normalize_quaternions)
                 q = q_X * q_loc * wp.quat_inverse(q_X)
             elif dof_type_j == FKJointDoFType.PRISMATIC:
                 t[0] = actuators_q[offset_q_j]
@@ -623,7 +628,7 @@ def _eval_position_control_transformations(
                 q = wp.quat_from_axis_angle(wp.vec3f(X[0, 0], X[1, 0], X[2, 0]), actuators_q[offset_q_j])
             elif dof_type_j == FKJointDoFType.SPHERICAL:
                 q_X = wp.quat_from_matrix(X)
-                q_loc = read_quat_from_array(actuators_q, offset_q_j)
+                q_loc = read_quat_from_array(actuators_q, offset_q_j, normalize_quaternions)
                 q = q_X * q_loc * wp.quat_inverse(q_X)
             elif dof_type_j == FKJointDoFType.UNIVERSAL:
                 q_x = wp.quat_from_axis_angle(wp.vec3f(X[0, 0], X[1, 0], X[2, 0]), actuators_q[offset_q_j])

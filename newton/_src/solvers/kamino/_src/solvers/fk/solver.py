@@ -460,9 +460,10 @@ class ForwardKinematicsSolver:
         # Initialize maximal step size per iteration in actuated coordinates
         if self.config.use_incremental_solve:
             delta_q_max = np.zeros(self.num_actuated_coords, dtype=np.float32)
-            max_step_linear = 0.1
-            max_step_angular = np.radians(20.0)
-            max_step_quat = 0.15
+            max_step_linear = self.config.max_linear_incremental_step_meters
+            max_step_angular = np.radians(self.config.max_angular_incremental_step_degrees)
+            half_angle = 0.5 * min(max_step_angular, np.pi)
+            max_step_quat = max(np.sin(half_angle), 1.0 - np.cos(half_angle))
             for eq_class in classes:
                 # Initialize delta_q_max for first world in equivalence class
                 wd_id = eq_class[0]
@@ -998,7 +999,7 @@ class ForwardKinematicsSolver:
                 ),
                 actuators_q_model,
                 self.actuated_coords_map,
-                self.actuators_q_next,
+                actuators_q_next,
             ],
             device=self.device,
         )
@@ -1044,6 +1045,7 @@ class ForwardKinematicsSolver:
                 self.actuated_coord_offsets,
                 self.joints_X_j,
                 actuators_q,
+                self.config.use_incremental_solve,  # Incremental solve may result in non-unit quaternions
                 pos_control_transforms,
             ],
             device=self.device,
