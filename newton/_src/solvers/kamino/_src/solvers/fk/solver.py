@@ -966,6 +966,7 @@ class ForwardKinematicsSolver:
             device=self.device,
         )
         # Compute necessary number of Newton steps, before the incremental target matches the true target
+        self.min_newton_iterations.zero_()
         wp.launch_tiled(
             self._eval_min_num_iterations_kernel,
             dim=(self.num_worlds, self.num_tiles_coords),
@@ -1734,13 +1735,13 @@ class ForwardKinematicsSolver:
             )
 
         # Reset iteration count and success/continuation flags
-        self.newton_iteration.fill_(-1)  # The initial loop condition check will increment this to zero
+        self.newton_iteration.fill_(-1)  # The initial Newton convergence check will increment this to zero
         self.newton_success.zero_()
         if world_mask is not None:
             self.newton_mask.assign(world_mask)
         else:
             self.newton_mask.fill_(1)
-        self.min_newton_iterations.zero_()
+        self.min_newton_iterations.fill_(-1)  # To disregard min iterations in initial Newton check
 
         # Optionally reset state
         if self.config.reset_state:
@@ -1763,7 +1764,7 @@ class ForwardKinematicsSolver:
         self._eval_kinematic_constraints(bodies_q, self.pos_control_transforms, self.newton_mask, self.constraints)
         self._eval_max_constraint(self.constraints, self.max_constraint)
         self.newton_loop_condition.zero_()
-        wp.copy(self.line_search_success, self.newton_mask)  # Newton check will abort in case of line search failure
+        wp.copy(self.line_search_success, self.newton_mask)  # To disregard line search success in initial Newton check
         wp.launch(
             _newton_check,
             dim=(self.num_worlds,),

@@ -1699,13 +1699,16 @@ def _newton_check(
     """
     wd_id = wp.tid()  # Thread index (= world index)
     if wd_id < max_constraint.shape[0] and newton_mask[wd_id] != 0:
-        iteration[wd_id] += 1
-        reached_min_it = iteration[wd_id] >= min_iterations[wd_id]
+        iteration_prev = iteration[wd_id]  # Index of the iteration that just ran
+        iteration_next = iteration_prev + 1  # Index of the iteration that is about to run
+        min_iterations_wd = min_iterations[wd_id]
+        iteration[wd_id] = iteration_next
+        reached_min_it = iteration_prev >= min_iterations_wd
         max_constraint_wd = max_constraint[wd_id]
         is_finite = wp.isfinite(max_constraint_wd)
         newton_success[wd_id] = int(is_finite and reached_min_it and max_constraint_wd <= tolerance[0])
         newton_continue_world = int(
-            iteration[wd_id] < max_iterations[0]
+            iteration_next < max_iterations[0]
             and not newton_success[wd_id]
             and is_finite  # Abort when encountering NaN / Inf values
             and line_search_success[wd_id]  # Abort in case of line search failure
