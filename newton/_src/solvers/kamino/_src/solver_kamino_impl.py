@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 """
 Defines the :class:`SolverKaminoImpl` class, providing a physics backend for
@@ -26,7 +14,7 @@ import warp as wp
 
 # Newton imports
 from ....core.types import override
-from ....sim import Contacts
+from ....sim import Contacts, State
 from ...solver import SolverBase
 
 # Kamino imports
@@ -207,7 +195,7 @@ class SolverKaminoImpl(SolverBase):
         self._data = self._model.data()
 
         # Allocate a joint-limits interface
-        self._limits = LimitsKamino(model=self._model, device=self._model.device)
+        self._limits = LimitsKamino(model=self._model)
 
         # Construct the unilateral constraints members in the model info
         make_unilateral_constraints_info(model=self._model, data=self._data, limits=self._limits, contacts=contacts)
@@ -218,14 +206,12 @@ class SolverKaminoImpl(SolverBase):
                 model=self._model,
                 limits=self._limits,
                 contacts=contacts,
-                device=self._model.device,
             )
         else:
             self._jacobians = DenseSystemJacobians(
                 model=self._model,
                 limits=self._limits,
                 contacts=contacts,
-                device=self._model.device,
             )
 
         # Allocate the dual problem data on the device
@@ -239,7 +225,6 @@ class SolverKaminoImpl(SolverBase):
             solver=linear_solver_type,
             solver_kwargs=linear_solver_kwargs,
             sparse=self._config.sparse_dynamics,
-            device=self._model.device,
         )
 
         # Allocate the forward dynamics solver on the device
@@ -250,7 +235,6 @@ class SolverKaminoImpl(SolverBase):
             use_acceleration=self._config.padmm.use_acceleration,
             use_graph_conditionals=self._config.padmm.use_graph_conditionals,
             collect_info=self._config.collect_solver_info,
-            device=self._model.device,
         )
 
         # Allocate the forward kinematics solver on the device
@@ -605,11 +589,11 @@ class SolverKaminoImpl(SolverBase):
         self._write_step_output(state_out=state_out)
 
     @override
-    def notify_model_changed(self, flags: int):
+    def notify_model_changed(self, flags: int) -> None:
         pass  # TODO: Migrate implementation when we fully integrate with Newton
 
     @override
-    def update_contacts(self, contacts: Contacts) -> None:
+    def update_contacts(self, contacts: Contacts, state: State | None = None) -> None:
         pass  # TODO: Migrate implementation when we fully integrate with Newton
 
     @override

@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 import argparse
 import os
@@ -53,22 +41,22 @@ KAMINO_ASSETS_DISNEY_PATH = "D:/gmaloisel/Documents/Quick access shortcuts/Kamin
 def _pd_control_callback(
     # Inputs:
     decimation: int32,
-    model_info_joint_actuated_coords_offset: wp.array(dtype=int32),
-    model_info_joint_actuated_dofs_offset: wp.array(dtype=int32),
-    model_joints_wid: wp.array(dtype=int32),
-    model_joints_act_type: wp.array(dtype=int32),
-    model_joint_coords_offset: wp.array(dtype=int32),
-    model_joint_dofs_offset: wp.array(dtype=int32),
-    model_joint_actuated_coords_offset: wp.array(dtype=int32),
-    model_joint_actuated_dofs_offset: wp.array(dtype=int32),
-    data_time_steps: wp.array(dtype=int32),
-    animation_frame: wp.array(dtype=int32),
-    animation_q_j_ref: wp.array2d(dtype=float32),
-    animation_dq_j_ref: wp.array2d(dtype=float32),
+    model_info_joint_actuated_coords_offset: wp.array[int32],
+    model_info_joint_actuated_dofs_offset: wp.array[int32],
+    model_joints_wid: wp.array[int32],
+    model_joints_act_type: wp.array[int32],
+    model_joint_coords_offset: wp.array[int32],
+    model_joint_dofs_offset: wp.array[int32],
+    model_joint_actuated_coords_offset: wp.array[int32],
+    model_joint_actuated_dofs_offset: wp.array[int32],
+    data_time_steps: wp.array[int32],
+    animation_frame: wp.array[int32],
+    animation_q_j_ref: wp.array2d[float32],
+    animation_dq_j_ref: wp.array2d[float32],
     # Outputs:
-    control_q_j_ref: wp.array(dtype=float32),
-    control_dq_j_ref: wp.array(dtype=float32),
-    control_tau_j_ref: wp.array(dtype=float32),
+    control_q_j_ref: wp.array[float32],
+    control_dq_j_ref: wp.array[float32],
+    control_tau_j_ref: wp.array[float32],
 ):
     """
     A kernel to compute joint-space PID control outputs for force-actuated joints.

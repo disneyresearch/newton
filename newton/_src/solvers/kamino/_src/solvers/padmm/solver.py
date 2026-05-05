@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 """
 Defines the Proximal-ADMM solver class.
@@ -121,7 +109,6 @@ class PADMMSolver:
         use_acceleration: bool = True,
         use_graph_conditionals: bool = True,
         collect_info: bool = False,
-        device: wp.DeviceLike = None,
     ):
         """
         Initializes a PADMM solver.
@@ -141,7 +128,6 @@ class PADMMSolver:
             collect_info (bool): Set to `True` to enable collection of solver convergence info.\n
                 This setting is intended only for analysis and debugging purposes, as it
                 will increase memory consumption and reduce wall-clock time.
-            device (wp.DeviceLike | None): The target device on which to allocate the solver data.
         """
 
         # Declare the internal solver config cache
@@ -170,7 +156,6 @@ class PADMMSolver:
                 use_acceleration=use_acceleration,
                 use_graph_conditionals=use_graph_conditionals,
                 collect_info=collect_info,
-                device=device,
             )
 
     ###
@@ -220,7 +205,6 @@ class PADMMSolver:
         use_acceleration: bool = True,
         use_graph_conditionals: bool = True,
         collect_info: bool = False,
-        device: wp.DeviceLike = None,
     ):
         """
         Allocates the solver data structures on the specified device.
@@ -237,7 +221,6 @@ class PADMMSolver:
             collect_info (bool): Set to `True` to enable collection of solver convergence info.\n
                 This setting is intended only for analysis and debugging purposes, as it
                 will increase memory consumption and reduce wall-clock time.
-            device (wp.DeviceLike | None): The target device on which to allocate the solver data.
         """
 
         # Ensure the model is valid
@@ -249,8 +232,8 @@ class PADMMSolver:
         # Cache a reference to the model size meta-data container
         self._size = model.size
 
-        # Set the target device if specified, otherwise use the model device
-        self._device = device if device is not None else model.device
+        # Use the model's device
+        self._device = model.device
 
         # Cache solver configs and validate them against the model size
         # NOTE: These are configurations which could potentially be different across
@@ -326,6 +309,7 @@ class PADMMSolver:
                     self._data.solution.lambdas,
                     self._data.solution.v_plus,
                 ],
+                device=self.device,
             )
 
     def coldstart(self):
@@ -473,6 +457,7 @@ class PADMMSolver:
                 self._data.state.a_p,
                 self._data.linear_solver_atol,
             ],
+            device=self.device,
         )
 
         # Initialize the global while condition flag
@@ -494,6 +479,7 @@ class PADMMSolver:
                 self._data.status,
                 problem.delassus._eta,
             ],
+            device=self.device,
         )
         problem.delassus.set_needs_update()
 
@@ -522,6 +508,7 @@ class PADMMSolver:
                     # Outputs:
                     problem.data.D,
                 ],
+                device=self.device,
             )
 
             # Compute Cholesky/LDLT factorization of the Delassus matrix
@@ -629,6 +616,7 @@ class PADMMSolver:
                 # Outputs:
                 z,
             ],
+            device=self.device,
         )
 
     def _warmstart_joint_constraints(
@@ -672,6 +660,7 @@ class PADMMSolver:
                 y_0,
                 z_0,
             ],
+            device=self.device,
         )
 
     def _warmstart_limit_constraints(
@@ -716,6 +705,7 @@ class PADMMSolver:
                 y_0,
                 z_0,
             ],
+            device=self.device,
         )
 
     def _warmstart_contact_constraints(
@@ -761,6 +751,7 @@ class PADMMSolver:
                 y_0,
                 z_0,
             ],
+            device=self.device,
         )
 
     def _warmstart_from_solution(self, problem: DualProblem):
@@ -785,6 +776,7 @@ class PADMMSolver:
                 self._data.solution.lambdas,
                 self._data.solution.v_plus,
             ],
+            device=self.device,
         )
 
         # Capture references to the warm-start variables
@@ -870,6 +862,7 @@ class PADMMSolver:
                 # Outputs:
                 self._data.state.s,
             ],
+            device=self.device,
         )
 
     def _update_velocity_bias(self, problem: DualProblem, y: wp.array, z: wp.array):
@@ -902,6 +895,7 @@ class PADMMSolver:
                 # Outputs:
                 self._data.state.v,
             ],
+            device=self.device,
         )
 
     def _update_desaxce_and_velocity_bias(self, problem: DualProblem, y: wp.array, z: wp.array):
@@ -941,6 +935,7 @@ class PADMMSolver:
                 self._data.state.v,
                 self._data.state.s,
             ],
+            device=self.device,
         )
 
     def _update_unconstrained_solution(self, problem: DualProblem):
@@ -984,6 +979,7 @@ class PADMMSolver:
                 # Outputs:
                 self._data.state.y,
             ],
+            device=self.device,
         )
 
     def _update_projection_to_feasible_set(self, problem: DualProblem):
@@ -1014,6 +1010,7 @@ class PADMMSolver:
                 # Outputs:
                 self._data.state.y,
             ],
+            device=self.device,
         )
 
     def _update_projection_argument_and_project(self, problem: DualProblem, z: wp.array):
@@ -1038,6 +1035,7 @@ class PADMMSolver:
                 # Outputs:
                 self._data.state.y,
             ],
+            device=self.device,
         )
 
     def _update_complementarity_residuals(self, problem: DualProblem):
@@ -1066,6 +1064,7 @@ class PADMMSolver:
                 # Outputs:
                 self._data.residuals.r_compl,
             ],
+            device=self.device,
         )
 
     def _update_dual_variables_and_residuals(self, problem: DualProblem):
@@ -1104,6 +1103,7 @@ class PADMMSolver:
                 self._data.residuals.r_dy,
                 self._data.residuals.r_dz,
             ],
+            device=self.device,
         )
 
         # Compute complementarity residual from the current state
@@ -1145,6 +1145,7 @@ class PADMMSolver:
                 self._data.residuals.r_dy,
                 self._data.residuals.r_dz,
             ],
+            device=self.device,
         )
 
         # Compute complementarity residual from the current state
@@ -1183,6 +1184,7 @@ class PADMMSolver:
                 self._data.residuals.r_dy,
                 self._data.residuals.r_dz,
             ],
+            device=self.device,
         )
 
     def _update_convergence_check(self, problem: DualProblem):
@@ -1223,6 +1225,7 @@ class PADMMSolver:
                 self._data.penalty,
                 self._data.linear_solver_atol,
             ],
+            device=self.device,
         )
 
     def _update_convergence_check_accel(self, problem: DualProblem):
@@ -1264,10 +1267,12 @@ class PADMMSolver:
                 # Outputs:
                 self._data.state.done,
                 self._data.state.a,
+                self._data.state.a_factor,
                 self._data.status,
                 self._data.penalty,
                 self._data.linear_solver_atol,
             ],
+            device=self.device,
         )
 
     def _update_acceleration(self, problem: DualProblem):
@@ -1297,6 +1302,7 @@ class PADMMSolver:
                 self._data.state.y_hat,
                 self._data.state.z_hat,
             ],
+            device=self.device,
         )
 
     def _update_solver_info(self, problem: DualProblem):
@@ -1383,6 +1389,7 @@ class PADMMSolver:
                     self._data.info.r_ncp_compl,
                     self._data.info.r_ncp_natmap,
                 ],
+                device=self.device,
             )
         else:
             wp.launch(
@@ -1443,6 +1450,7 @@ class PADMMSolver:
                     self._data.info.r_ncp_compl,
                     self._data.info.r_ncp_natmap,
                 ],
+                device=self.device,
             )
 
     def _update_previous_state(self):
@@ -1465,10 +1473,7 @@ class PADMMSolver:
         self._update_previous_state()
 
     def _update_acceleration_and_cache_previous(self, problem: DualProblem):
-        """Fused kernel: Nesterov acceleration update + cache previous state variables.
-
-        Replaces _update_acceleration + _update_previous_state_accel with a single kernel launch.
-        """
+        """Fused kernel: Nesterov acceleration update + cache previous state variables."""
         wp.launch(
             kernel=_update_acceleration_and_cache_previous,
             dim=(self._size.num_worlds, self._size.max_of_max_total_cts),
@@ -1478,10 +1483,10 @@ class PADMMSolver:
                 problem.data.vio,
                 self._data.status,
                 self._data.state.a,
+                self._data.state.a_factor,
                 self._data.state.x,
                 self._data.state.y,
                 self._data.state.z,
-                self._data.state.a_p,
                 self._data.state.y_p,
                 self._data.state.z_p,
                 # Outputs:
@@ -1492,6 +1497,7 @@ class PADMMSolver:
                 self._data.state.z_p,
                 self._data.state.a_p,
             ],
+            device=self.device,
         )
 
     ###
@@ -1520,6 +1526,7 @@ class PADMMSolver:
                 self._data.state.y,
                 self._data.state.z,
             ],
+            device=self.device,
         )
 
         # Update the De Saxce correction from terminal PADMM dual variables
@@ -1537,6 +1544,7 @@ class PADMMSolver:
                 # Outputs:
                 self._data.state.s,
             ],
+            device=self.device,
         )
 
         # Update solution vectors from the terminal PADMM state
@@ -1554,4 +1562,5 @@ class PADMMSolver:
                 self._data.solution.v_plus,
                 self._data.solution.lambdas,
             ],
+            device=self.device,
         )

@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 import argparse
 import os
@@ -107,7 +95,7 @@ class Example:
         K_d = 60.0 * np.ones(njq, dtype=np.float32)
         decimation = 1 * np.ones(self.sim.model.size.num_worlds, dtype=np.int32)  # Control on every step
         self.controller = JointSpacePIDController(
-            model=self.sim.model, K_p=K_p, K_i=K_i, K_d=K_d, decimation=decimation, device=device
+            model=self.sim.model, K_p=K_p, K_i=K_i, K_d=K_d, decimation=decimation
         )
         self.controller.reset(model=self.sim.model, state=self.sim.data.state_n)
         q_j_ref = np.zeros(njq, dtype=np.float32)

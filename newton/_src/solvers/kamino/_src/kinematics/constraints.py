@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 """
 Provides mechanisms to define and manage constraints and their associated input/output data.
@@ -96,7 +84,6 @@ def make_unilateral_constraints_info(
     data: DataKamino,
     limits: LimitsKamino | None = None,
     contacts: ContactsKamino | None = None,
-    device: wp.DeviceLike = None,
 ):
     """
     Constructs constraints entries in the ModelKaminoInfo member of a model.
@@ -106,8 +93,6 @@ def make_unilateral_constraints_info(
         data (DataKamino): The solver container holding time-varying data.
         limits (LimitsKamino, optional): The limits container holding the joint-limit data.
         contacts (ContactsKamino, optional): The contacts container holding the contact data.
-        device (wp.DeviceLike, optional): The device on which to allocate the constraint info arrays.\n
-            If None, the model's device will be used.
     """
 
     # Ensure the model is valid
@@ -118,9 +103,8 @@ def make_unilateral_constraints_info(
     if not isinstance(data, DataKamino):
         raise TypeError("`data` must be an instance of `DataKamino`")
 
-    # Device is not specified, use the model's device
-    if device is None:
-        device = model.device
+    # Use the model's device
+    device = model.device
 
     # Retrieve the number of worlds in the model
     num_worlds = model.size.num_worlds
@@ -302,15 +286,15 @@ def make_unilateral_constraints_info(
 @wp.kernel
 def _update_constraints_info(
     # Inputs:
-    model_info_num_joint_cts: wp.array(dtype=int32),
-    data_info_num_limits: wp.array(dtype=int32),
-    data_info_num_contacts: wp.array(dtype=int32),
+    model_info_num_joint_cts: wp.array[int32],
+    data_info_num_limits: wp.array[int32],
+    data_info_num_contacts: wp.array[int32],
     # Outputs:
-    data_info_num_total_cts: wp.array(dtype=int32),
-    data_info_num_limit_cts: wp.array(dtype=int32),
-    data_info_num_contact_cts: wp.array(dtype=int32),
-    data_info_limit_cts_group_offset: wp.array(dtype=int32),
-    data_info_contact_cts_group_offset: wp.array(dtype=int32),
+    data_info_num_total_cts: wp.array[int32],
+    data_info_num_limit_cts: wp.array[int32],
+    data_info_num_contact_cts: wp.array[int32],
+    data_info_limit_cts_group_offset: wp.array[int32],
+    data_info_contact_cts_group_offset: wp.array[int32],
 ):
     # Retrieve the thread index as the world index
     wid = wp.tid()
@@ -343,17 +327,17 @@ def _update_constraints_info(
 @wp.kernel
 def _unpack_joint_constraint_solutions(
     # Inputs:
-    model_time_inv_dt: wp.array(dtype=float32),
-    model_joint_wid: wp.array(dtype=int32),
-    model_joints_num_dynamic_cts: wp.array(dtype=int32),
-    model_joints_num_kinematic_cts: wp.array(dtype=int32),
-    model_joints_dynamic_cts_offset_joint_cts: wp.array(dtype=int32),
-    model_joints_kinematic_cts_offset_joint_cts: wp.array(dtype=int32),
-    model_joints_dynamic_cts_offset_total_cts: wp.array(dtype=int32),
-    model_joints_kinematic_cts_offset_total_cts: wp.array(dtype=int32),
-    lambdas: wp.array(dtype=float32),
+    model_time_inv_dt: wp.array[float32],
+    model_joint_wid: wp.array[int32],
+    model_joints_num_dynamic_cts: wp.array[int32],
+    model_joints_num_kinematic_cts: wp.array[int32],
+    model_joints_dynamic_cts_offset_joint_cts: wp.array[int32],
+    model_joints_kinematic_cts_offset_joint_cts: wp.array[int32],
+    model_joints_dynamic_cts_offset_total_cts: wp.array[int32],
+    model_joints_kinematic_cts_offset_total_cts: wp.array[int32],
+    lambdas: wp.array[float32],
     # Outputs:
-    joint_lambda_j: wp.array(dtype=float32),
+    joint_lambda_j: wp.array[float32],
 ):
     # Retrieve the thread index as the joint index
     jid = wp.tid()
@@ -383,17 +367,17 @@ def _unpack_joint_constraint_solutions(
 @wp.kernel
 def _unpack_limit_constraint_solutions(
     # Inputs:
-    model_time_inv_dt: wp.array(dtype=float32),
-    model_info_total_cts_offset: wp.array(dtype=int32),
-    data_info_limit_cts_group_offset: wp.array(dtype=int32),
-    limit_model_num_limits: wp.array(dtype=int32),
-    limit_wid: wp.array(dtype=int32),
-    limit_lid: wp.array(dtype=int32),
-    lambdas: wp.array(dtype=float32),
-    v_plus: wp.array(dtype=float32),
+    model_time_inv_dt: wp.array[float32],
+    model_info_total_cts_offset: wp.array[int32],
+    data_info_limit_cts_group_offset: wp.array[int32],
+    limit_model_num_limits: wp.array[int32],
+    limit_wid: wp.array[int32],
+    limit_lid: wp.array[int32],
+    lambdas: wp.array[float32],
+    v_plus: wp.array[float32],
     # Outputs:
-    limit_reaction: wp.array(dtype=float32),
-    limit_velocity: wp.array(dtype=float32),
+    limit_reaction: wp.array[float32],
+    limit_velocity: wp.array[float32],
 ):
     # Retrieve the thread index as the contact index
     lid = wp.tid()
@@ -432,18 +416,18 @@ def _unpack_limit_constraint_solutions(
 @wp.kernel
 def _unpack_contact_constraint_solutions(
     # Inputs:
-    model_time_inv_dt: wp.array(dtype=float32),
-    model_info_total_cts_offset: wp.array(dtype=int32),
-    data_info_contact_cts_group_offset: wp.array(dtype=int32),
-    contact_model_num_contacts: wp.array(dtype=int32),
-    contact_wid: wp.array(dtype=int32),
-    contact_cid: wp.array(dtype=int32),
-    lambdas: wp.array(dtype=float32),
-    v_plus: wp.array(dtype=float32),
+    model_time_inv_dt: wp.array[float32],
+    model_info_total_cts_offset: wp.array[int32],
+    data_info_contact_cts_group_offset: wp.array[int32],
+    contact_model_num_contacts: wp.array[int32],
+    contact_wid: wp.array[int32],
+    contact_cid: wp.array[int32],
+    lambdas: wp.array[float32],
+    v_plus: wp.array[float32],
     # Outputs:
-    contact_mode: wp.array(dtype=int32),
-    contact_reaction: wp.array(dtype=vec3f),
-    contact_velocity: wp.array(dtype=vec3f),
+    contact_mode: wp.array[int32],
+    contact_reaction: wp.array[vec3f],
+    contact_velocity: wp.array[vec3f],
 ):
     # Retrieve the thread index as the contact index
     cid = wp.tid()
@@ -518,6 +502,7 @@ def update_constraints_info(
             data.info.limit_cts_group_offset,
             data.info.contact_cts_group_offset,
         ],
+        device=model.device,
     )
 
 
@@ -560,6 +545,7 @@ def unpack_constraint_solutions(
                 # Outputs:
                 data.joints.lambda_j,
             ],
+            device=model.device,
         )
 
     # Unpack limit constraint multipliers if a limits container is provided
@@ -581,6 +567,7 @@ def unpack_constraint_solutions(
                 limits.reaction,
                 limits.velocity,
             ],
+            device=model.device,
         )
 
     # Unpack contact constraint multipliers if a contacts container is provided
@@ -603,4 +590,5 @@ def unpack_constraint_solutions(
                 contacts.reaction,
                 contacts.velocity,
             ],
+            device=model.device,
         )

@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 """Provides data types, operations & interfaces for joint-limit detection."""
 
@@ -309,9 +297,9 @@ def make_read_joint_coords_map_and_limits(dof_type: JointDoFType):
         # Inputs:
         dofs_offset: int32,  # Index offset of the joint DoFs
         coords_offset: int32,  # Index offset of the joint coordinates
-        model_joint_q_j_min: wp.array(dtype=float32),
-        model_joint_q_j_max: wp.array(dtype=float32),
-        state_joints_q_j: wp.array(dtype=float32),
+        model_joint_q_j_min: wp.array[float32],
+        model_joint_q_j_max: wp.array[float32],
+        state_joints_q_j: wp.array[float32],
     ) -> tuple[int32, vec6f, vec6f, vec6f]:
         # Statically define the joint DoF counts
         d_j = wp.static(num_dofs)
@@ -349,9 +337,9 @@ def read_joint_coords_map_and_limits(
     dof_type: int32,
     dofs_offset: int32,
     coords_offset: int32,
-    model_joint_q_j_min: wp.array(dtype=float32),
-    model_joint_q_j_max: wp.array(dtype=float32),
-    state_joints_q_j: wp.array(dtype=float32),
+    model_joint_q_j_min: wp.array[float32],
+    model_joint_q_j_max: wp.array[float32],
+    state_joints_q_j: wp.array[float32],
 ) -> tuple[int32, vec6f, vec6f, vec6f]:
     if dof_type == JointDoFType.REVOLUTE:
         d_j, q_j_min, q_j_max, q_j_map = wp.static(make_read_joint_coords_map_and_limits(JointDoFType.REVOLUTE))(
@@ -449,16 +437,16 @@ def detect_active_dof_limit(
     qmin: float32,
     qmax: float32,
     # Outputs:
-    limits_model_num: wp.array(dtype=int32),
-    limits_world_num: wp.array(dtype=int32),
-    limits_wid: wp.array(dtype=int32),
-    limits_lid: wp.array(dtype=int32),
-    limits_jid: wp.array(dtype=int32),
-    limits_bids: wp.array(dtype=vec2i),
-    limits_dof: wp.array(dtype=int32),
-    limits_side: wp.array(dtype=float32),
-    limits_r_q: wp.array(dtype=float32),
-    limits_key: wp.array(dtype=uint64),
+    limits_model_num: wp.array[int32],
+    limits_world_num: wp.array[int32],
+    limits_wid: wp.array[int32],
+    limits_lid: wp.array[int32],
+    limits_jid: wp.array[int32],
+    limits_bids: wp.array[vec2i],
+    limits_dof: wp.array[int32],
+    limits_side: wp.array[float32],
+    limits_r_q: wp.array[float32],
+    limits_key: wp.array[uint64],
 ):
     # Retrieve the state of the joint
     r_min = q - qmin
@@ -487,28 +475,28 @@ def detect_active_dof_limit(
 
 @wp.kernel
 def _detect_active_joint_configuration_limits(
-    model_joint_wid: wp.array(dtype=int32),
-    model_joint_dof_type: wp.array(dtype=int32),
-    model_joint_dofs_offset: wp.array(dtype=int32),
-    model_joint_coords_offset: wp.array(dtype=int32),
-    model_joint_bid_B: wp.array(dtype=int32),
-    model_joint_bid_F: wp.array(dtype=int32),
-    model_joint_q_j_min: wp.array(dtype=float32),
-    model_joint_q_j_max: wp.array(dtype=float32),
-    state_joints_q_j: wp.array(dtype=float32),
-    limits_model_max: wp.array(dtype=int32),
-    limits_world_max: wp.array(dtype=int32),
+    model_joint_wid: wp.array[int32],
+    model_joint_dof_type: wp.array[int32],
+    model_joint_dofs_offset: wp.array[int32],
+    model_joint_coords_offset: wp.array[int32],
+    model_joint_bid_B: wp.array[int32],
+    model_joint_bid_F: wp.array[int32],
+    model_joint_q_j_min: wp.array[float32],
+    model_joint_q_j_max: wp.array[float32],
+    state_joints_q_j: wp.array[float32],
+    limits_model_max: wp.array[int32],
+    limits_world_max: wp.array[int32],
     # Outputs:
-    limits_model_num: wp.array(dtype=int32),
-    limits_world_num: wp.array(dtype=int32),
-    limits_wid: wp.array(dtype=int32),
-    limits_lid: wp.array(dtype=int32),
-    limits_jid: wp.array(dtype=int32),
-    limits_bids: wp.array(dtype=vec2i),
-    limits_dof: wp.array(dtype=int32),
-    limits_side: wp.array(dtype=float32),
-    limits_r_q: wp.array(dtype=float32),
-    limits_key: wp.array(dtype=uint64),
+    limits_model_num: wp.array[int32],
+    limits_world_num: wp.array[int32],
+    limits_wid: wp.array[int32],
+    limits_lid: wp.array[int32],
+    limits_jid: wp.array[int32],
+    limits_bids: wp.array[vec2i],
+    limits_dof: wp.array[int32],
+    limits_side: wp.array[float32],
+    limits_r_q: wp.array[float32],
+    limits_key: wp.array[uint64],
 ):
     # Retrieve the joint index for the current thread
     # This will be the index w.r.r the model
@@ -591,17 +579,16 @@ class LimitsKamino:
     def __init__(
         self,
         model: ModelKamino | None = None,
-        device: wp.DeviceLike = None,
     ):
         # The device on which to allocate the limits data
-        self._device = device
+        self._device: wp.DeviceLike = None
 
         # Declare the joint-limits data container and initialize it to empty
         self._data: LimitsKaminoData = LimitsKaminoData()
 
         # Perform memory allocation if max_limits is specified
         if model is not None:
-            self.finalize(model=model, device=device)
+            self.finalize(model=model)
 
     ###
     # Properties
@@ -769,7 +756,7 @@ class LimitsKamino:
     # Operations
     ###
 
-    def finalize(self, model: ModelKamino, device: wp.DeviceLike = None):
+    def finalize(self, model: ModelKamino):
         # Ensure the model is valid
         if model is None:
             raise ValueError("LimitsKamino: model must be specified for allocation (got None)")
@@ -799,9 +786,8 @@ class LimitsKamino:
             msg.debug("LimitsKamino: Skipping joint-limit data allocations since total requested capacity was `0`.")
             return
 
-        # Override the device if specified
-        if device is not None:
-            self._device = device
+        # Use the model's device
+        self._device = model.device
 
         # Allocate the limits data on the specified device
         with wp.ScopedDevice(self._device):
@@ -900,6 +886,7 @@ class LimitsKamino:
                 self._data.r_q,
                 self._data.key,
             ],
+            device=self._device,
         )
 
     ###

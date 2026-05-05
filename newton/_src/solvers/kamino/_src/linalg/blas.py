@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 """BLAS-like operations for multi-linear systems"""
 
@@ -51,13 +39,13 @@ wp.set_module_options({"enable_backward": False})
 @wp.kernel
 def _mult_left_right_diag_matrix_with_matrix(
     # Inputs:
-    dim: wp.array(dtype=int32),
-    mio: wp.array(dtype=int32),
-    vio: wp.array(dtype=int32),
-    D: wp.array(dtype=float32),
-    X: wp.array(dtype=float32),
+    dim: wp.array[int32],
+    mio: wp.array[int32],
+    vio: wp.array[int32],
+    D: wp.array[float32],
+    X: wp.array[float32],
     # Outputs:
-    Y: wp.array(dtype=float32),
+    Y: wp.array[float32],
 ):
     # Retrieve the thread indices
     wid, tid = wp.tid()
@@ -96,12 +84,12 @@ def _mult_left_right_diag_matrix_with_matrix(
 @wp.kernel
 def _mult_left_diag_matrix_with_vector(
     # Inputs:
-    dim: wp.array(dtype=int32),
-    vio: wp.array(dtype=int32),
-    D: wp.array(dtype=float32),
-    x: wp.array(dtype=float32),
+    dim: wp.array[int32],
+    vio: wp.array[int32],
+    D: wp.array[float32],
+    x: wp.array[float32],
     # Outputs:
-    y: wp.array(dtype=float32),
+    y: wp.array[float32],
 ):
     # Retrieve the thread index
     wid, tid = wp.tid()
@@ -143,18 +131,18 @@ def _make_block_sparse_matvec_kernel(block_type: BlockDType):
     @wp.kernel
     def block_sparse_matvec_kernel(
         # Matrix data:
-        num_nzb: wp.array(dtype=int32),
-        nzb_start: wp.array(dtype=int32),
-        nzb_coords: wp.array2d(dtype=int32),
-        nzb_values: wp.array(dtype=block_type.warp_type),
+        num_nzb: wp.array[int32],
+        nzb_start: wp.array[int32],
+        nzb_coords: wp.array2d[int32],
+        nzb_values: wp.array[block_type.warp_type],
         # Vector block offsets:
-        row_start: wp.array(dtype=int32),
-        col_start: wp.array(dtype=int32),
+        row_start: wp.array[int32],
+        col_start: wp.array[int32],
         # Vector:
-        x: wp.array(dtype=block_type.dtype),
-        y: wp.array(dtype=block_type.dtype),
+        x: wp.array[block_type.dtype],
+        y: wp.array[block_type.dtype],
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, block_idx = wp.tid()
 
@@ -212,15 +200,15 @@ def _make_block_sparse_matvec_kernel_2d(block_type: BlockDType):
     @wp.kernel
     def block_sparse_matvec_kernel(
         # Matrix data:
-        num_nzb: wp.array(dtype=int32),
-        nzb_start: wp.array(dtype=int32),
-        nzb_coords: wp.array2d(dtype=int32),
-        nzb_values: wp.array(dtype=block_type.warp_type),
+        num_nzb: wp.array[int32],
+        nzb_start: wp.array[int32],
+        nzb_coords: wp.array2d[int32],
+        nzb_values: wp.array[block_type.warp_type],
         # Vector:
-        x: wp.array2d(dtype=block_type.dtype),
-        y: wp.array2d(dtype=block_type.dtype),
+        x: wp.array2d[block_type.dtype],
+        y: wp.array2d[block_type.dtype],
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, block_idx = wp.tid()
 
@@ -278,18 +266,18 @@ def _make_block_sparse_transpose_matvec_kernel(block_type: BlockDType):
     @wp.kernel
     def block_sparse_transpose_matvec_kernel(
         # Matrix data:
-        num_nzb: wp.array(dtype=int32),
-        nzb_start: wp.array(dtype=int32),
-        nzb_coords: wp.array2d(dtype=int32),
-        nzb_values: wp.array(dtype=block_type.warp_type),
+        num_nzb: wp.array[int32],
+        nzb_start: wp.array[int32],
+        nzb_coords: wp.array2d[int32],
+        nzb_values: wp.array[block_type.warp_type],
         # Vector block offsets:
-        row_start: wp.array(dtype=int32),
-        col_start: wp.array(dtype=int32),
+        row_start: wp.array[int32],
+        col_start: wp.array[int32],
         # Vector:
-        y: wp.array(dtype=block_type.dtype),
-        x: wp.array(dtype=block_type.dtype),
+        y: wp.array[block_type.dtype],
+        x: wp.array[block_type.dtype],
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, block_idx = wp.tid()
 
@@ -345,15 +333,15 @@ def _make_block_sparse_transpose_matvec_kernel_2d(block_type: BlockDType):
     @wp.kernel
     def block_sparse_transpose_matvec_kernel(
         # Matrix data:
-        num_nzb: wp.array(dtype=int32),
-        nzb_start: wp.array(dtype=int32),
-        nzb_coords: wp.array2d(dtype=int32),
-        nzb_values: wp.array(dtype=block_type.warp_type),
+        num_nzb: wp.array[int32],
+        nzb_start: wp.array[int32],
+        nzb_coords: wp.array2d[int32],
+        nzb_values: wp.array[block_type.warp_type],
         # Vector:
-        y: wp.array2d(dtype=block_type.dtype),
-        x: wp.array2d(dtype=block_type.dtype),
+        y: wp.array2d[block_type.dtype],
+        x: wp.array2d[block_type.dtype],
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, block_idx = wp.tid()
 
@@ -411,15 +399,15 @@ def _make_scale_vector_kernel(space_dim: int):
     @wp.kernel
     def scale_vector_kernel(
         # Matrix data:
-        matrix_dims: wp.array2d(dtype=int32),
+        matrix_dims: wp.array2d[int32],
         # Vector block offsets:
-        row_start: wp.array(dtype=int32),
-        col_start: wp.array(dtype=int32),
+        row_start: wp.array[int32],
+        col_start: wp.array[int32],
         # Inputs:
-        x: wp.array(dtype=Any),
+        x: wp.array[Any],
         beta: Any,
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, entry_id = wp.tid()
 
@@ -453,12 +441,12 @@ def _make_scale_vector_kernel_2d(space_dim: int):
     @wp.kernel
     def scale_vector_kernel(
         # Matrix data:
-        matrix_dims: wp.array2d(dtype=int32),
+        matrix_dims: wp.array2d[int32],
         # Inputs:
-        x: wp.array2d(dtype=Any),
+        x: wp.array2d[Any],
         beta: Any,
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, entry_id = wp.tid()
 
@@ -485,20 +473,20 @@ def _make_block_sparse_gemv_kernel(block_type: BlockDType):
     @wp.kernel
     def block_sparse_gemv_kernel(
         # Matrix data:
-        num_nzb: wp.array(dtype=int32),
-        nzb_start: wp.array(dtype=int32),
-        nzb_coords: wp.array2d(dtype=int32),
-        nzb_values: wp.array(dtype=block_type.warp_type),
+        num_nzb: wp.array[int32],
+        nzb_start: wp.array[int32],
+        nzb_coords: wp.array2d[int32],
+        nzb_values: wp.array[block_type.warp_type],
         # Vector block offsets:
-        row_start: wp.array(dtype=int32),
-        col_start: wp.array(dtype=int32),
+        row_start: wp.array[int32],
+        col_start: wp.array[int32],
         # Vector:
-        x: wp.array(dtype=block_type.dtype),
-        y: wp.array(dtype=block_type.dtype),
+        x: wp.array[block_type.dtype],
+        y: wp.array[block_type.dtype],
         # Scaling:
         alpha: block_type.dtype,
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, block_idx = wp.tid()
 
@@ -556,17 +544,17 @@ def _make_block_sparse_gemv_kernel_2d(block_type: BlockDType):
     @wp.kernel
     def block_sparse_gemv_kernel(
         # Matrix data:
-        num_nzb: wp.array(dtype=int32),
-        nzb_start: wp.array(dtype=int32),
-        nzb_coords: wp.array2d(dtype=int32),
-        nzb_values: wp.array(dtype=block_type.warp_type),
+        num_nzb: wp.array[int32],
+        nzb_start: wp.array[int32],
+        nzb_coords: wp.array2d[int32],
+        nzb_values: wp.array[block_type.warp_type],
         # Vector:
-        x: wp.array2d(dtype=block_type.dtype),
-        y: wp.array2d(dtype=block_type.dtype),
+        x: wp.array2d[block_type.dtype],
+        y: wp.array2d[block_type.dtype],
         # Scaling:
         alpha: block_type.dtype,
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, block_idx = wp.tid()
 
@@ -624,20 +612,20 @@ def _make_block_sparse_transpose_gemv_kernel(block_type: BlockDType):
     @wp.kernel
     def block_sparse_transpose_gemv_kernel(
         # Matrix data:
-        num_nzb: wp.array(dtype=int32),
-        nzb_start: wp.array(dtype=int32),
-        nzb_coords: wp.array2d(dtype=int32),
-        nzb_values: wp.array(dtype=block_type.warp_type),
+        num_nzb: wp.array[int32],
+        nzb_start: wp.array[int32],
+        nzb_coords: wp.array2d[int32],
+        nzb_values: wp.array[block_type.warp_type],
         # Vector block offsets:
-        row_start: wp.array(dtype=int32),
-        col_start: wp.array(dtype=int32),
+        row_start: wp.array[int32],
+        col_start: wp.array[int32],
         # Vector:
-        y: wp.array(dtype=block_type.dtype),
-        x: wp.array(dtype=block_type.dtype),
+        y: wp.array[block_type.dtype],
+        x: wp.array[block_type.dtype],
         # Scaling:
         alpha: block_type.dtype,
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, block_idx = wp.tid()
 
@@ -693,17 +681,17 @@ def _make_block_sparse_transpose_gemv_kernel_2d(block_type: BlockDType):
     @wp.kernel
     def block_sparse_transpose_gemv_kernel(
         # Matrix data:
-        num_nzb: wp.array(dtype=int32),
-        nzb_start: wp.array(dtype=int32),
-        nzb_coords: wp.array2d(dtype=int32),
-        nzb_values: wp.array(dtype=block_type.warp_type),
+        num_nzb: wp.array[int32],
+        nzb_start: wp.array[int32],
+        nzb_coords: wp.array2d[int32],
+        nzb_values: wp.array[block_type.warp_type],
         # Vector:
-        y: wp.array2d(dtype=block_type.dtype),
-        x: wp.array2d(dtype=block_type.dtype),
+        y: wp.array2d[block_type.dtype],
+        x: wp.array2d[block_type.dtype],
         # Scaling:
         alpha: block_type.dtype,
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         mat_id, block_idx = wp.tid()
 
@@ -747,12 +735,12 @@ def _make_block_sparse_transpose_gemv_kernel_2d(block_type: BlockDType):
 
 @wp.kernel
 def _diag_gemv_kernel(
-    x: wp.array(dtype=Any),
-    y: wp.array(dtype=Any),
-    D: wp.array(dtype=Any),
-    active_dims: wp.array(dtype=Any),
-    world_active: wp.array(dtype=wp.int32),
-    vio: wp.array(dtype=wp.int32),
+    x: wp.array[Any],
+    y: wp.array[Any],
+    D: wp.array[Any],
+    active_dims: wp.array[Any],
+    world_active: wp.array[wp.int32],
+    vio: wp.array[wp.int32],
     alpha: Any,
     beta: Any,
 ):
@@ -775,15 +763,15 @@ def _diag_gemv_kernel(
 
 @wp.kernel
 def _dense_gemv_kernel(
-    x: wp.array(dtype=Any),
-    y: wp.array(dtype=Any),
-    A: wp.array(dtype=Any),
-    active_dims: wp.array(dtype=Any),
-    world_active: wp.array(dtype=wp.int32),
+    x: wp.array[Any],
+    y: wp.array[Any],
+    A: wp.array[Any],
+    active_dims: wp.array[Any],
+    world_active: wp.array[wp.int32],
     alpha: Any,
     beta: Any,
-    mio: wp.array(dtype=wp.int32),
-    vio: wp.array(dtype=wp.int32),
+    mio: wp.array[wp.int32],
+    vio: wp.array[wp.int32],
     tile_size: int,
 ):
     """Computes y[w] = alpha * (A[w] @ x[w]) + beta * y[w] in-place for each world w."""
@@ -821,14 +809,14 @@ def _make_block_sparse_ATA_diagonal_kernel_2d(block_type: BlockDType):
     @wp.kernel
     def block_sparse_ATA_diagonal_kernel(
         # Matrix data:
-        num_nzb: wp.array(dtype=int32),
-        nzb_start: wp.array(dtype=int32),
-        nzb_coords: wp.array2d(dtype=int32),
-        nzb_values: wp.array(dtype=block_type.warp_type),
+        num_nzb: wp.array[int32],
+        nzb_start: wp.array[int32],
+        nzb_coords: wp.array2d[int32],
+        nzb_values: wp.array[block_type.warp_type],
         # Output:
-        diag: wp.array2d(dtype=block_type.dtype),
+        diag: wp.array2d[block_type.dtype],
         # Mask:
-        matrix_mask: wp.array(dtype=int32),
+        matrix_mask: wp.array[int32],
     ):
         """
         For a block sparse matrix (stack) A, computes the diagonal of A^T * A
@@ -873,15 +861,15 @@ class nzb_type_7(BlockDType(dtype=wp.float32, shape=(7,)).warp_type):
 @wp.kernel
 def block_sparse_ATA_diagonal_3_4_blocks_kernel_2d(
     # Matrix data:
-    num_nzb: wp.array(dtype=int32),
-    nzb_start: wp.array(dtype=int32),
-    nzb_coords: wp.array2d(dtype=int32),
-    nzb_values: wp.array(dtype=nzb_type_7),
+    num_nzb: wp.array[int32],
+    nzb_start: wp.array[int32],
+    nzb_coords: wp.array2d[int32],
+    nzb_values: wp.array[nzb_type_7],
     # Output:
-    blocks_3: wp.array2d(dtype=wp.float32),
-    blocks_4: wp.array2d(dtype=wp.float32),
+    blocks_3: wp.array2d[wp.float32],
+    blocks_4: wp.array2d[wp.float32],
     # Mask:
-    matrix_mask: wp.array(dtype=int32),
+    matrix_mask: wp.array[int32],
 ):
     """
     For a block sparse matrix (stack) A with 1x7 blocks, computes the blockwise-diagonal of A^T * A,
@@ -925,9 +913,9 @@ def _make_cwise_inverse_kernel_2d(dtype: FloatType):
     @wp.kernel
     def cwise_inverse_kernel(
         # Inputs
-        x: wp.array2d(dtype=dtype),
-        dim: wp.array(dtype=wp.int32),
-        mask: wp.array(dtype=wp.int32),
+        x: wp.array2d[dtype],
+        dim: wp.array[wp.int32],
+        mask: wp.array[wp.int32],
     ):
         mat_id, coeff_id = wp.tid()
 
@@ -942,9 +930,9 @@ def _make_cwise_inverse_kernel_2d(dtype: FloatType):
 @wp.kernel
 def blockwise_inverse_kernel_3_2d(
     # Inputs
-    blocks: wp.array2d(dtype=wp.mat33f),
-    dim: wp.array(dtype=wp.int32),
-    mask: wp.array(dtype=wp.int32),
+    blocks: wp.array2d[wp.mat33f],
+    dim: wp.array[wp.int32],
+    mask: wp.array[wp.int32],
 ):
     mat_id, block_id = wp.tid()
 
@@ -957,9 +945,9 @@ def blockwise_inverse_kernel_3_2d(
 @wp.kernel
 def blockwise_inverse_kernel_4_2d(
     # Inputs
-    blocks: wp.array2d(dtype=wp.mat44f),
-    dim: wp.array(dtype=wp.int32),
-    mask: wp.array(dtype=wp.int32),
+    blocks: wp.array2d[wp.mat44f],
+    dim: wp.array[wp.int32],
+    mask: wp.array[wp.int32],
 ):
     mat_id, block_id = wp.tid()
 
@@ -971,12 +959,12 @@ def blockwise_inverse_kernel_4_2d(
 
 @wp.kernel
 def _blockwise_diag_3_4_gemv_kernel_2d(
-    x: wp.array2d(dtype=wp.float32),
-    y: wp.array2d(dtype=wp.float32),
-    blocks_3: wp.array2d(dtype=wp.mat33f),
-    blocks_4: wp.array2d(dtype=wp.mat44f),
-    active_dims: wp.array(dtype=wp.int32),
-    world_active: wp.array(dtype=wp.int32),
+    x: wp.array2d[wp.float32],
+    y: wp.array2d[wp.float32],
+    blocks_3: wp.array2d[wp.mat33f],
+    blocks_4: wp.array2d[wp.mat44f],
+    active_dims: wp.array[wp.int32],
+    world_active: wp.array[wp.int32],
     alpha: wp.float32,
     beta: wp.float32,
 ):
@@ -1465,14 +1453,14 @@ def block_sparse_ATA_blockwise_3_4_inv_diagonal_2d(
 
 
 def get_blockwise_diag_3_4_gemv_2d(
-    blocks_3: wp.array2d(dtype=wp.mat33f),
-    blocks_4: wp.array2d(dtype=wp.mat44f),
-    active_dims: wp.array(dtype=wp.int32),
+    blocks_3: wp.array2d[wp.mat33f],
+    blocks_4: wp.array2d[wp.mat44f],
+    active_dims: wp.array[wp.int32],
 ):
     def gemv(
-        x: wp.array2d(dtype=wp.float32),
-        y: wp.array2d(dtype=wp.float32),
-        world_active: wp.array(dtype=wp.int32),
+        x: wp.array2d[wp.float32],
+        y: wp.array2d[wp.float32],
+        world_active: wp.array[wp.int32],
         alpha: wp.float32,
         beta: wp.float32,
     ):

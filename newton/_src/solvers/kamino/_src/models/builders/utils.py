@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 """
 Provides utility functions for model
@@ -30,7 +18,6 @@ from collections.abc import Callable
 
 import warp as wp
 
-from ....examples import print_progress_bar
 from ...core.builder import ModelBuilderKamino
 from ...core.shapes import BoxShape, PlaneShape
 from ...core.types import transformf, vec3f, vec6f
@@ -125,7 +112,7 @@ def add_ground_box(
         int: The ID of the added ground geometry.
     """
     return builder.add_geometry(
-        shape=BoxShape(20.0, 20.0, 1.0),
+        shape=BoxShape(10.0, 10.0, 0.5),
         offset=transformf(0.0, 0.0, -0.5 + z_offset, 0.0, 0.0, 0.0, 1.0),
         name="ground",
         group=group,
@@ -222,6 +209,8 @@ def make_homogeneous_builder(num_worlds: int, build_fn: Callable, show_progress=
     start_time = time.time()
     for i in range(num_worlds):
         if show_progress:
+            from ....examples import print_progress_bar  # noqa: PLC0415
+
             print_progress_bar(i + 1, num_worlds, start_time, prefix="Adding builders", suffix="")
         builder.add_builder(single)
     return builder

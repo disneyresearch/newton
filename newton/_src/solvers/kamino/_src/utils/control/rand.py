@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 """
 Provides utilities for generating random control
@@ -92,17 +80,17 @@ class RandomJointControllerData:
 def _generate_random_control_inputs(
     # Inputs
     controller_seed: int,
-    controller_decimation: wp.array(dtype=int32),
-    controller_scale: wp.array(dtype=float32),
-    model_joints_wid: wp.array(dtype=int32),
-    model_joints_act_type: wp.array(dtype=int32),
-    model_joints_dofs_offset: wp.array(dtype=int32),
-    model_joints_tau_j_max: wp.array(dtype=float32),
-    state_time_steps: wp.array(dtype=int32),
+    controller_decimation: wp.array[int32],
+    controller_scale: wp.array[float32],
+    model_joints_wid: wp.array[int32],
+    model_joints_act_type: wp.array[int32],
+    model_joints_dofs_offset: wp.array[int32],
+    model_joints_tau_j_max: wp.array[float32],
+    state_time_steps: wp.array[int32],
     # Outputs
     # TODO: Add support for other control types
     # (e.g. position and velocity targets)
-    control_tau_j: wp.array(dtype=float32),
+    control_tau_j: wp.array[float32],
 ):
     """
     A kernel to generate random control inputs for testing and benchmarking purposes.
@@ -175,7 +163,6 @@ class RandomJointController:
     def __init__(
         self,
         model: ModelKamino | None = None,
-        device: wp.DeviceLike = None,
         decimation: int | IntArrayLike | None = None,
         scale: float | FloatArrayLike | None = None,
         seed: int | None = None,
@@ -188,9 +175,6 @@ class RandomJointController:
             model (`ModelKamino`, optional):
                 The model container describing the system to be simulated.\n
                 If `None`, a call to ``finalize()`` must be made later.
-            device (`wp.DeviceLike`, optional):
-                Device to use for allocations and execution.\n
-                Defaults to `None`, in which case the model device is used.
             decimation (`int` or `IntArrayLike`, optional):
                 Control decimation for each world expressed as a multiple of simulation steps.\n
                 Defaults to `1` for all worlds if `None`.
@@ -206,8 +190,10 @@ class RandomJointController:
         # for which this controller is created
         self._model: ModelKamino | None = None
 
+        # Declare the device cache
+        self._device: wp.DeviceLike = None
+
         # Cache constructor arguments for potential later
-        self._device: wp.DeviceLike = device
         self._decimation: int | IntArrayLike | None = decimation
         self._scale: float | FloatArrayLike | None = scale
         self._seed: int = seed
@@ -217,7 +203,7 @@ class RandomJointController:
 
         # If a model is provided, allocate the controller data
         if model is not None:
-            self.finalize(model=model, seed=seed, decimation=decimation, scale=scale, device=device)
+            self.finalize(model=model, seed=seed, decimation=decimation, scale=scale)
 
     ###
     # Properties
@@ -268,7 +254,6 @@ class RandomJointController:
         seed: int | None = None,
         decimation: int | IntArrayLike | None = None,
         scale: float | FloatArrayLike | None = None,
-        device: wp.DeviceLike = None,
     ):
         """
         Finalizes the random controller by allocating
@@ -277,9 +262,6 @@ class RandomJointController:
         Args:
             model (`ModelKamino`):
                 The model container describing the system to be simulated.
-            device (`wp.DeviceLike`, optional):
-                Device to use for allocations and execution.\n
-                Defaults to `None`, in which case the model device is used.
             decimation (`int` or `IntArrayLike`, optional):
                 Control decimation for each world expressed as a multiple of simulation steps.\n
                 Defaults to `1` for all worlds if `None`.
@@ -318,11 +300,8 @@ class RandomJointController:
             seed=seed if seed is not None else self._seed,
         )
 
-        # Override the device if provided, otherwise use the model device
-        if device is not None:
-            self._device = device
-        else:
-            self._device = model.device
+        # Use the model's device
+        self._device = model.device
 
         # Allocate the controller data
         with wp.ScopedDevice(self._device):
@@ -370,6 +349,7 @@ class RandomJointController:
                 # (e.g. position and velocity targets)
                 control.tau_j,
             ],
+            device=self._device,
         )
 
     ###

@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 """
 Mechanisms for defining and managing materials and their properties.
@@ -427,12 +415,12 @@ def make_get_material_pair_properties(muxmode: MaterialMuxMode = MaterialMuxMode
     def _get_material_pair_properties(
         mid1: int32,
         mid2: int32,
-        material_restitution: wp.array(dtype=float32),
-        material_static_friction: wp.array(dtype=float32),
-        material_dynamic_friction: wp.array(dtype=float32),
-        material_pair_restitution: wp.array(dtype=float32),
-        material_pair_static_friction: wp.array(dtype=float32),
-        material_pair_dynamic_friction: wp.array(dtype=float32),
+        material_restitution: wp.array[float32],
+        material_static_friction: wp.array[float32],
+        material_dynamic_friction: wp.array[float32],
+        material_pair_restitution: wp.array[float32],
+        material_pair_static_friction: wp.array[float32],
+        material_pair_dynamic_friction: wp.array[float32],
     ) -> tuple[float32, float32, float32]:
         """
         Retrieves the properties of a material pair given their material indices.

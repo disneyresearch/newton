@@ -1,17 +1,5 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 import argparse
 import os
@@ -48,10 +36,10 @@ wp.set_module_options({"enable_backward": False})
 
 @wp.kernel
 def _pd_control_callback(
-    state_t: wp.array(dtype=float32),
-    control_q_j_ref: wp.array(dtype=float32),
-    control_dq_j_ref: wp.array(dtype=float32),
-    control_tau_j_ref: wp.array(dtype=float32),
+    state_t: wp.array[float32],
+    control_q_j_ref: wp.array[float32],
+    control_dq_j_ref: wp.array[float32],
+    control_tau_j_ref: wp.array[float32],
 ):
     """
     An example control callback kernel.
@@ -106,8 +94,8 @@ def _pd_control_callback(
 
 @wp.kernel
 def _torque_control_callback(
-    state_t: wp.array(dtype=float32),
-    control_tau_j: wp.array(dtype=float32),
+    state_t: wp.array[float32],
+    control_tau_j: wp.array[float32],
 ):
     """
     An example control callback kernel.
@@ -148,6 +136,7 @@ def pd_control_callback(sim: Simulator):
             sim.control.dq_j_ref,
             sim.control.tau_j_ref,
         ],
+        device=sim._device,
     )
 
 
@@ -162,6 +151,7 @@ def torque_control_callback(sim: Simulator):
             sim.solver.data.time.time,
             sim.control.tau_j,
         ],
+        device=sim._device,
     )
 
 
