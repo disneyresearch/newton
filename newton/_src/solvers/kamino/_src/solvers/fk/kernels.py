@@ -486,6 +486,8 @@ def _eval_incremental_target_actuator_coords(
 
     # Read data
     coord_id = world_actuated_coord_offsets[wd_id] + coord_id_loc
+    if coord_id >= world_actuated_coord_offsets[wd_id + 1]:
+        return
     q_prev = actuators_q_prev[coord_id]
     q_next = actuators_q_next[coord_id]
     delta = delta_q_max[coord_id]
@@ -1529,7 +1531,6 @@ def create_1d_tile_based_kernels(TILE_SIZE_CTS: wp.int32, TILE_SIZE_VRS: wp.int3
     @wp.kernel
     def _eval_regularizer(
         # Inputs
-        num_bodies: wp.array[wp.int32],
         first_body_id: wp.array[wp.int32],
         reg_weight: wp.float32,
         bodies_q_flat: wp.array[wp.float32],
@@ -1542,7 +1543,6 @@ def create_1d_tile_based_kernels(TILE_SIZE_CTS: wp.int32, TILE_SIZE_VRS: wp.int3
         and adding it to the merit function value.
 
         Inputs:
-            num_bodies: Number of bodies per world.
             first_body_id: First body index per world.
             reg_weight: Regularizer weight.
             bodies_q_flat: Flattened array of current body poses.
@@ -1842,9 +1842,9 @@ def _newton_check(
         max_residual: Max absolute residual per world
         tolerance: Tolerance on max residual (size 1 array)
         iteration: Iteration count, per world
+        min_iterations: Min iterations per world (may be > 0 if incremental solve is enabled)
         max_iterations: Max iterations (size 1 array)
         line_search_success: Per-world line search success flag
-        min_iterations: Min iterations per world (may be > 0 if incremental solve is enabled)
     Outputs
         newton_success: Convergence per world
         newton_mask: Flag to keep iterating per world
@@ -1870,9 +1870,9 @@ def _newton_check(
         )
         newton_mask[wd_id] = newton_continue_world
         if jacobian_early_update_mask.shape[0] > 0:
-            jacobian_early_update_mask[wd_id] = int(iteration_next >= min_iterations_wd)
+            jacobian_early_update_mask[wd_id] = int(newton_continue_world and iteration_next >= min_iterations_wd)
         if jacobian_late_update_mask.shape[0] > 0:
-            jacobian_late_update_mask[wd_id] = int(iteration_next <= min_iterations_wd)
+            jacobian_late_update_mask[wd_id] = int(newton_continue_world and iteration_next <= min_iterations_wd)
         wp.atomic_max(newton_loop_condition, 0, newton_continue_world)
 
 

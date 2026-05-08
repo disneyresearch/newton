@@ -158,6 +158,12 @@ class ForwardKinematicsSolver:
         if self.model is None:
             raise ValueError("ForwardKinematicsSolver: error, provided model is None.")
 
+        # Validate config
+        try:
+            self.config.validate()
+        except Exception as e:
+            raise RuntimeError("Solver configuration is invalid.") from e
+
         # Initialize device
         self.device = self.model.device
 
@@ -381,8 +387,6 @@ class ForwardKinematicsSolver:
         )
         world_actuated_coord_offsets = np.concatenate(([0], world_num_actuated_coords.cumsum()))
         self.num_actuated_coords_max = np.max(world_num_actuated_coords)
-        if self.num_actuated_coords_max == 0:  # No actuated coordinates
-            self.config.use_incremental_solve = 0  # Turn off incremental solve (corner case in unit tests)
 
         # Retrieve / compute dimensions - Actuated dofs (FK model)
         joints_num_actuated_dofs = np.array(joints_num_actuated_dofs)  # Number of actuated dofs per joint
@@ -463,8 +467,8 @@ class ForwardKinematicsSolver:
         # Initialize maximal step size per iteration in actuated coordinates
         if self.config.use_incremental_solve:
             delta_q_max = np.zeros(self.num_actuated_coords, dtype=np.float32)
-            max_step_linear = self.config.max_linear_incremental_step_meters
-            max_step_angular = np.radians(self.config.max_angular_incremental_step_degrees)
+            max_step_linear = self.config.max_linear_incremental_step
+            max_step_angular = self.config.max_angular_incremental_step
             half_angle = 0.5 * min(max_step_angular, np.pi)
             max_step_quat = max(np.sin(half_angle), 1.0 - np.cos(half_angle))
             for eq_class in classes:
@@ -509,19 +513,19 @@ class ForwardKinematicsSolver:
 
         # Retrieve / compute dimensions - Number of tiles (for kernels using Tile API)
         # For 1d reduction kernels, large tiles yield the best performance
-        self.tile_size_cts_1d = min(2048, 2 ** math.ceil(math.log(self.num_constraints_max, 2)))
-        self.num_tiles_cts_1d = (self.num_constraints_max + self.tile_size_cts_1d - 1) // self.tile_size_cts_1d
-        self.tile_size_vrs_1d = min(2048, 2 ** math.ceil(math.log(self.num_states_max, 2)))
-        self.num_tiles_vrs_1d = (self.num_states_max + self.tile_size_vrs_1d - 1) // self.tile_size_vrs_1d
+        self.tile_size_cts_1d = get_tile_size(self.num_constraints_max)
+        self.num_tiles_cts_1d = get_num_tiles(self.num_constraints_max, self.tile_size_cts_1d)
+        self.tile_size_vrs_1d = get_tile_size(self.num_states_max)
+        self.num_tiles_vrs_1d = get_num_tiles(self.num_states_max, self.tile_size_vrs_1d)
         # For 2d matrix product kernels, smaller 16x16 tiles give the best tradeoff (also for using sparsity)
         self.tile_size_cts_2d = 16
-        self.num_tiles_cts_2d = (self.num_constraints_max + self.tile_size_cts_2d - 1) // self.tile_size_cts_2d
+        self.num_tiles_cts_2d = get_num_tiles(self.num_constraints_max, self.tile_size_cts_2d)
         self.tile_size_vrs_2d = 16
-        self.num_tiles_vrs_2d = (self.num_states_max + self.tile_size_vrs_2d - 1) // self.tile_size_vrs_2d
+        self.num_tiles_vrs_2d = get_num_tiles(self.num_states_max, self.tile_size_vrs_2d)
         # For optional 1d reduction kernel over actuated coordinates
         if self.config.use_incremental_solve:
-            self.tile_size_coords = min(2048, 2 ** math.ceil(math.log(self.num_actuated_coords_max, 2)))
-            self.num_tiles_coords = (self.num_actuated_coords_max + self.tile_size_coords - 1) // self.tile_size_coords
+            self.tile_size_coords = get_tile_size(self.num_actuated_coords_max)
+            self.num_tiles_coords = get_num_tiles(self.num_actuated_coords_max, self.tile_size_coords)
 
         # Data allocation or transfer from numpy to warp
         with wp.ScopedDevice(self.device):
@@ -866,6 +870,9 @@ class ForwardKinematicsSolver:
             def _cg_gemv_flat(x, y, world_active, alpha, beta):
                 self._eval_lhs_gemv(x.reshape((n_wd, n_st)), y.reshape((n_wd, n_st)), world_active, alpha, beta)
 
+            def _cg_matvec_flat(x, y, world_active):
+                self._eval_lhs_matvec(x.reshape((n_wd, n_st)), y.reshape((n_wd, n_st)), world_active)
+
             cg_op = BatchedLinearOperator(
                 n_worlds=self.num_worlds,
                 max_dim=self.num_states_max,
@@ -873,6 +880,7 @@ class ForwardKinematicsSolver:
                 dtype=wp.float32,
                 device=self.device,
                 gemv_fn=_cg_gemv_flat,
+                matvec_fn=_cg_matvec_flat,
                 vio=cg_vio,
                 total_vec_size=cg_total_vec_size,
             )
@@ -953,8 +961,7 @@ class ForwardKinematicsSolver:
     def _initialize_incremental_solve(self, bodies_q: wp.array[wp.transformf]):
         """
         Internal function running all necessary precomputations for the incremental solve.
-        Assumes without check that data related to incremental solve is allocated, and min_newton_iterations
-        is pre-filled with zeros.
+        Assumes without check that data related to incremental solve is allocated.
         """
         # Extract current actuator coordinates
         wp.launch(
@@ -992,7 +999,7 @@ class ForwardKinematicsSolver:
         wp.launch_tiled(
             self._eval_min_num_iterations_kernel,
             dim=(self.num_worlds, self.num_tiles_coords),
-            block_dim=max(32, min(256, self.tile_size_coords // 8)),
+            block_dim=get_block_size(self.tile_size_coords),
             inputs=[
                 self.world_actuated_coord_offsets,
                 self.actuators_q_prev,
@@ -1148,7 +1155,7 @@ class ForwardKinematicsSolver:
                 self._eval_max_residual_kernel,
                 dim=(self.num_worlds, self.num_tiles_vrs_1d),
                 inputs=[gradient, max_residual],
-                block_dim=max(32, min(256, self.tile_size_vrs_1d // 8)),
+                block_dim=get_block_size(self.tile_size_vrs_1d),
                 device=self.device,
             )
         else:
@@ -1156,7 +1163,7 @@ class ForwardKinematicsSolver:
                 self._eval_max_residual_kernel,
                 dim=(self.num_worlds, self.num_tiles_cts_1d),
                 inputs=[constraints, max_residual],
-                block_dim=max(32, min(256, self.tile_size_cts_1d // 8)),
+                block_dim=get_block_size(self.tile_size_cts_1d),
                 device=self.device,
             )
 
@@ -1215,7 +1222,7 @@ class ForwardKinematicsSolver:
         and position-control transformations
         """
 
-        self.sparse_jacobian.zero()
+        self.sparse_jacobian.zero(world_mask)
 
         # Evaluate unit norm quaternion constraints Jacobian
         wp.launch(
@@ -1342,6 +1349,7 @@ class ForwardKinematicsSolver:
                     world_mask,
                     self.grad,
                 ],
+                device=self.device,
             )
 
     def _eval_lhs_gemv(
@@ -1380,6 +1388,34 @@ class ForwardKinematicsSolver:
             device=self.device,
         )
 
+    def _eval_lhs_matvec(
+        self,
+        x: wp.array2d[wp.float32],
+        y: wp.array2d[wp.float32],
+        world_mask: wp.array[wp.int32],
+    ):
+        """
+        Internal evaluator for y = lhs * x, using the assembled sparse Jacobian J,
+        and with lhs = J^T * J (plus optionally the regularizer Hessian reg_weight * I)
+        """
+        self.sparse_jacobian_op.matvec(x, self.jacobian_times_vector, world_mask)
+        self.sparse_jacobian_op.matvec_transpose(self.jacobian_times_vector, y, world_mask)
+        if self.config.use_regularization:
+            wp.launch(
+                _eval_linear_combination,
+                dim=(self.num_worlds, self.num_states_max),
+                inputs=[
+                    1.0,
+                    y,
+                    self.config.regularization_weight,
+                    x,
+                    self.num_constraints,
+                    world_mask,
+                    y,
+                ],
+                device=self.device,
+            )
+
     def _eval_merit_function(
         self,
         constraints: wp.array2d[wp.float32],
@@ -1396,7 +1432,7 @@ class ForwardKinematicsSolver:
             self._eval_merit_function_kernel,
             dim=(self.num_worlds, self.num_tiles_cts_1d),
             inputs=[constraints, merit_function],
-            block_dim=max(32, min(256, self.tile_size_cts_1d // 8)),
+            block_dim=get_block_size(self.tile_size_cts_1d),
             device=self.device,
         )
         if self.config.use_regularization and bodies_q is not None:
@@ -1404,7 +1440,6 @@ class ForwardKinematicsSolver:
                 self._eval_regularizer_kernel,
                 dim=(self.num_worlds, self.num_tiles_vrs_1d),
                 inputs=[
-                    self.model.info.num_bodies,
                     self.first_body_id,
                     self.config.regularization_weight,
                     wp.array(
@@ -1419,7 +1454,7 @@ class ForwardKinematicsSolver:
                     ),
                     merit_function,
                 ],
-                block_dim=max(32, min(256, self.tile_size_vrs_1d // 8)),
+                block_dim=get_block_size(self.tile_size_vrs_1d),
                 device=self.device,
             )
 
@@ -1439,7 +1474,7 @@ class ForwardKinematicsSolver:
             self._eval_merit_function_gradient_kernel,
             dim=(self.num_worlds, self.num_tiles_vrs_1d),
             inputs=[step, grad, error_grad],
-            block_dim=max(32, min(256, self.tile_size_vrs_1d // 8)),
+            block_dim=get_block_size(self.tile_size_vrs_1d),
             device=self.device,
         )
 
@@ -1475,7 +1510,7 @@ class ForwardKinematicsSolver:
         self._eval_kinematic_constraints(
             self.bodies_q_alpha, self.pos_control_transforms, self.line_search_mask, self.constraints
         )
-        self._eval_merit_function(self.constraints, self.val_alpha, bodies_q)
+        self._eval_merit_function(self.constraints, self.val_alpha, self.bodies_q_alpha)
 
         # Check decrease and update step
         self.line_search_loop_condition.zero_()
@@ -1545,12 +1580,16 @@ class ForwardKinematicsSolver:
 
         # Compute step (system solve)
         if self.config.use_sparsity:
+            offset = self.config.regularization_weight if self.config.use_regularization else 0.0
             if self._preconditioner_type == ForwardKinematicsSolver.PreconditionerType.JACOBI_DIAGONAL:
-                block_sparse_ATA_inv_diagonal_2d(self.sparse_jacobian, self.jacobian_diag_inv, self.newton_mask)
+                block_sparse_ATA_inv_diagonal_2d(
+                    self.sparse_jacobian, self.jacobian_diag_inv, self.newton_mask, diag_offset=offset
+                )
             elif self._preconditioner_type == ForwardKinematicsSolver.PreconditionerType.JACOBI_BLOCK_DIAGONAL:
                 block_sparse_ATA_blockwise_3_4_inv_diagonal_2d(
-                    self.sparse_jacobian, self.inv_blocks_3, self.inv_blocks_4, self.newton_mask
+                    self.sparse_jacobian, self.inv_blocks_3, self.inv_blocks_4, self.newton_mask, diag_offset=offset
                 )
+
             self.step.zero_()
             if self.config.use_adaptive_cg_tolerance:
                 self._update_cg_tolerance(self.max_residual, self.newton_mask)
@@ -1687,11 +1726,14 @@ class ForwardKinematicsSolver:
 
         # Compute body velocities (system solve)
         if self.config.use_sparsity:
+            offset = self.config.regularization_weight if self.config.use_regularization else 0.0
             if self._preconditioner_type == ForwardKinematicsSolver.PreconditionerType.JACOBI_DIAGONAL:
-                block_sparse_ATA_inv_diagonal_2d(self.sparse_jacobian, self.jacobian_diag_inv, world_mask)
+                block_sparse_ATA_inv_diagonal_2d(
+                    self.sparse_jacobian, self.jacobian_diag_inv, world_mask, diag_offset=offset
+                )
             elif self._preconditioner_type == ForwardKinematicsSolver.PreconditionerType.JACOBI_BLOCK_DIAGONAL:
                 block_sparse_ATA_blockwise_3_4_inv_diagonal_2d(
-                    self.sparse_jacobian, self.inv_blocks_3, self.inv_blocks_4, world_mask
+                    self.sparse_jacobian, self.inv_blocks_3, self.inv_blocks_4, world_mask, diag_offset=offset
                 )
             self.bodies_q_dot.zero_()
             self.cg_atol.fill_(1e-8)
@@ -2073,6 +2115,23 @@ class ForwardKinematicsSolver:
 ###
 # Functions
 ###
+
+
+def get_tile_size(size: int, max_size: int = 2048):
+    """Rounds up size into a power-of-two tile size, clamping to the [1, max_size] range if needed."""
+    if size < 1:
+        return 1
+    return min(max_size, 2 ** math.ceil(math.log(size, 2)))
+
+
+def get_num_tiles(size: int, tile_size: int):
+    """Computes the number of tiles needed to cover an array of given size, with tiles of given size."""
+    return (size + tile_size - 1) // tile_size
+
+
+def get_block_size(tile_size: int, ratio: int = 8, min_size: int = 32, max_size: int = 256):
+    """Computes the block size as a fixed ratio of the tile size, clamped to a min-max range."""
+    return max(min_size, min(max_size, tile_size // ratio))
 
 
 def compute_fk_equivalence_classes(model: ModelKamino) -> list[list[int]]:

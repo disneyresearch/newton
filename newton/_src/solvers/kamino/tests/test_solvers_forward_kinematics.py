@@ -624,15 +624,23 @@ class FourBarTieRodRandomPosesCheckForwardKinematics(unittest.TestCase):
             verbose=self.verbose,
             reset_state=True,
             use_incremental_solve=True,
-            use_sparsity=False,
+            preconditioner="jacobi_block_diagonal",
         )
 
-        # Simulate random poses, adding axis joints to handle tie rod
-        success = simulate_function(add_axis_joints=True, tolerance=1e-6)
+        # Simulate random poses, adding axis joints to handle tie rod (dense solver)
+        success = simulate_function(add_axis_joints=True, tolerance=1e-6, use_sparsity=False)
         self.assertTrue(success)
 
-        # Simulate random poses, using regularization to handle tie rod
-        success = simulate_function(add_axis_joints=False, use_regularization=True, tolerance=1e-5)
+        # Simulate random poses, adding axis joints to handle tie rod (sparse solver)
+        success = simulate_function(add_axis_joints=True, tolerance=1e-6, use_sparsity=True)
+        self.assertTrue(success)
+
+        # Simulate random poses, using regularization to handle tie rod (dense solver)
+        success = simulate_function(add_axis_joints=False, use_regularization=True, tolerance=1e-5, use_sparsity=False)
+        self.assertTrue(success)
+
+        # Simulate random poses, using regularization to handle tie rod (sparse solver)
+        success = simulate_function(add_axis_joints=False, use_regularization=True, tolerance=1e-5, use_sparsity=True)
         self.assertTrue(success)
 
 
