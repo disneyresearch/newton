@@ -1427,7 +1427,7 @@ def block_sparse_ATA_inv_diagonal_2d(
         diag_offset (float32, optional): Scalar diagonal offset added to A^T * A (defaults to zero).
     """
     wp.launch(
-        kernel=_make_masked_zero_kernel_2d(A.nzb_type.dtype),
+        kernel=_make_masked_zero_kernel_2d(A.nzb_dtype.dtype),
         dim=(A.num_matrices, A.max_of_max_dims[1]),
         inputs=[matrix_mask, inv_diag],
         device=A.device,
