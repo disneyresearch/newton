@@ -16,8 +16,8 @@ import newton.examples
 # from newton._src.solvers.kamino._src.metrics import SolutionMetricsNewton, SolutionMetricsLogger
 from newton._src.solvers.kamino._src.utils import logger as msg
 
-FORCE_START_TIME = 2.0
-FORCE_END_TIME = 6.0
+FORCE_START_TIME = 1.0
+FORCE_END_TIME = 5.0
 MAX_FORCE = 1.5
 
 
@@ -141,7 +141,7 @@ def _apply_external_force_to_box(
         mu = 0.5 * (mu0 + mu1)  # Get friction coefficient (of first contact)
         f_max = wp.float32(MAX_FORCE) * m * g * mu
         f_ext = (t - t_start) / (t_end - t_start) * f_max
-        state_body_f[bid] = wp.spatial_vectorf(0.0, f_ext, 0.0, 0.0, 0.0, 0.0)
+        state_body_f[bid] = wp.spatial_vectorf(f_ext, 0.0, 0.0, 0.0, 0.0, 0.0)
     else:
         state_body_f[bid] = wp.spatial_vectorf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
@@ -416,10 +416,13 @@ class Example:
             self.viewer.set_model(self.setup.model)
             self.viewer._paused = self.start_paused  # Start paused to inspect the initial configuration
             if hasattr(self.viewer, "set_camera"):  # Set initial camera on viewer
-                camera_pos = wp.vec3(5.0, 0.0, 2.0)
+                camera_pos = wp.vec3(0.5, -2.0, 0.6)
                 pitch = -15.0
-                yaw = -180.0
+                yaw = 90.0
                 self.viewer.set_camera(camera_pos, pitch, yaw)
+            self.viewer.contact_viz_scale = 2.0 * self.viewer._contact_viz_scale_default
+            self.viewer.show_contacts = True
+            self.viewer.vsync = True
         if reset_viewer and not first and hasattr(self.viewer, "register_ui_callback"):
             # We skip GUI registration on first call as it is done in newton.examples.run() automatically
             self.viewer.register_ui_callback(lambda ui, ex=self: ex.gui(ui), position="side")
