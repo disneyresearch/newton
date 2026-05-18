@@ -16,8 +16,13 @@ import newton.examples
 # from newton._src.solvers.kamino._src.metrics import SolutionMetricsNewton, SolutionMetricsLogger
 from newton._src.solvers.kamino._src.utils import logger as msg
 
+FORCE_START_TIME = 2.0
+FORCE_END_TIME = 6.0
+MAX_FORCE = 1.5
+
+
 ###
-# Scaffolding
+# Classes
 ###
 
 
@@ -35,6 +40,9 @@ class SolverSetup:
     control: newton.Control | None = None
     contacts: newton.Contacts | None = None
 
+    # Time
+    time: wp.array | None = None
+
     # metrics: SolutionMetricsNewton | None = None
     # logger: SolutionMetricsLogger | None = None
 
@@ -43,6 +51,7 @@ class SolverSetup:
         self.state_1 = self.model.state()
         self.control = self.model.control()
         self.contacts = self.model.contacts()
+        self.time = wp.zeros(dtype=wp.float32, shape=1, device=self.model.device)
 
     def step(self, state_in: newton.State, sim_dt: float):
         self.model.collide(state_in, self.contacts)
@@ -52,18 +61,115 @@ class SolverSetup:
         self.solver.update_contacts(self.contacts, self.state_1)
         # self.metrics.evaluate(self.state_1, self.state_0, self.control, self.contacts)
         # self.logger.log()
+        wp.launch(_step_time, dim=1, inputs=[sim_dt, self.time])
 
     def reset(self):
         self.state_0 = self.model.state()
         self.state_1 = self.model.state()
         self.control = self.model.control()
         self.contacts = self.model.contacts()
+        self.time.zero_()
         if hasattr(self.solver, "reset"):
             self.solver.reset(self.state_0)
 
     def render(self, viewer: newton.viewer.ViewerBase):
         viewer.log_state(self.state_0)
         viewer.log_contacts(self.contacts, self.state_0)
+
+
+###
+# Kernels
+###
+
+
+@wp.kernel
+def _step_time(
+    # Inputs:
+    dt: wp.float32,
+    # Outputs:
+    time: wp.array[wp.float32],
+):
+    time[0] = time[0] + dt
+
+
+@wp.kernel
+def _apply_external_force_to_box(
+    # Inputs:
+    gravity: wp.array[wp.vec3],
+    body_mass: wp.array[wp.float32],
+    time: wp.array[wp.float32],
+    contact_count: wp.array[wp.int32],
+    contact_shape0: wp.array[wp.int32],
+    contact_shape1: wp.array[wp.int32],
+    shape_material_mu: wp.array[wp.float32],
+    # Outputs:
+    state_body_f: wp.array[wp.spatial_vectorf],
+):
+    """
+    A kernel to apply a time-dependent external force to the box.
+
+    The force will be zero until t = FORCE_START_TIME,
+    then ramp up linearly until t = FORCE_END_TIME, with a final value
+    of MAX_FORCE times the minimal force required to make the box slip.
+    The force is then zero again after t = FORCE_END_TIME.
+    """
+    # Retrieve the body index from the thread index
+    bid = wp.tid()
+
+    # Retrieve number of active contacts in the world
+    nc = contact_count[0]
+
+    # Retrieve the mass of the box
+    m = body_mass[bid]
+
+    # Retrieve the gravitational acceleration
+    g = wp.norm_l2(gravity[0])
+
+    # Define the time window for the active external force profile
+    t_start = wp.float32(FORCE_START_TIME)
+    t_end = wp.float32(FORCE_END_TIME)
+
+    # Get the current time
+    t = time[0]
+
+    # Apply a time-dependent external force
+    if t > t_start and t < t_end and nc > 0:
+        s0 = contact_shape0[0]
+        s1 = contact_shape1[0]
+        mu0 = shape_material_mu[s0]
+        mu1 = shape_material_mu[s1]
+        mu = 0.5 * (mu0 + mu1)  # Get friction coefficient (of first contact)
+        f_max = wp.float32(MAX_FORCE) * m * g * mu
+        f_ext = (t - t_start) / (t_end - t_start) * f_max
+        state_body_f[bid] = wp.spatial_vectorf(0.0, f_ext, 0.0, 0.0, 0.0, 0.0)
+    else:
+        state_body_f[bid] = wp.spatial_vectorf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+
+
+###
+# Launchers
+###
+
+
+def apply_external_force_to_box(setup: SolverSetup):
+    """
+    Applies a time-dependent external force to the box.
+    """
+    wp.launch(
+        kernel=_apply_external_force_to_box,
+        dim=setup.model.body_count,
+        inputs=[
+            setup.model.gravity,
+            setup.model.body_mass,
+            setup.time,
+            setup.contacts.rigid_contact_count,
+            setup.contacts.rigid_contact_shape0,
+            setup.contacts.rigid_contact_shape1,
+            setup.model.shape_material_mu,
+        ],
+        outputs=[setup.state_0.body_f],
+        device=setup.model.device,
+    )
 
 
 ###
@@ -262,6 +368,9 @@ class Example:
         self.use_graph = use_graph
         self.start_paused = start_paused
 
+        # External forces: applied in viewer vs automatically (force ramp up)
+        self.viewer_forces = False
+
         # Define the asset file
         asset_file = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/Vassilios/sandbox/src/kamino/assets/box_on_plane_articulated.usda"
 
@@ -274,18 +383,18 @@ class Example:
         self.setup_mujoco = make_setup_solver_mujoco(asset_file, q_base, self.sim_dt, 5000)
         self.setup_xpbd = make_setup_solver_xpbd(asset_file, q_base, self.sim_dt, 5000)
 
-        # Solver choice
-        self.solver_names = ["Kamino", "MuJoCo", "XPBD"]
-        self.solvers = [self.setup_kamino, self.setup_mujoco, self.setup_xpbd]
-        self.current_solver_id = 0
-        self.init_solver(first=True)
+        # Solver setup choice
+        self.setup_names = ["Kamino", "MuJoCo", "XPBD"]
+        self.setups = [self.setup_kamino, self.setup_mujoco, self.setup_xpbd]
+        self.current_setup_id = 0
+        self.init_setup(reset_viewer=True, first=True)
 
         # Logging settings
         np.set_printoptions(linewidth=20000, precision=6, threshold=10000, suppress=True)
 
     @property
-    def solver(self):
-        return self.solvers[self.current_solver_id]
+    def setup(self):
+        return self.setups[self.current_setup_id]
 
     def capture(self):
         self.graph = None
@@ -295,29 +404,31 @@ class Example:
             self.graph = capture.graph
 
     def reset(self):
-        self.solver.reset()
+        self.setup.reset()
 
-    def init_solver(self, first=False):
-        msg.notif(f"Initializing {self.solver_names[self.current_solver_id]} solver")
+    def init_setup(self, reset_viewer=True, first=False):
+        msg.notif(f"Initializing {self.setup_names[self.current_setup_id]} solver")
         # Reset state
         self.reset()
 
         # Set model in viewer
-        self.viewer.set_model(self.solver.model)
-        self.viewer._paused = self.start_paused  # Start paused to inspect the initial configuration
-        if hasattr(self.viewer, "set_camera"):  # Set initial camera on viewer
-            camera_pos = wp.vec3(5.0, 0.0, 2.0)
-            pitch = -15.0
-            yaw = -180.0
-            self.viewer.set_camera(camera_pos, pitch, yaw)
-        if not first and hasattr(self.viewer, "register_ui_callback"):
+        if reset_viewer:
+            self.viewer.set_model(self.setup.model)
+            self.viewer._paused = self.start_paused  # Start paused to inspect the initial configuration
+            if hasattr(self.viewer, "set_camera"):  # Set initial camera on viewer
+                camera_pos = wp.vec3(5.0, 0.0, 2.0)
+                pitch = -15.0
+                yaw = -180.0
+                self.viewer.set_camera(camera_pos, pitch, yaw)
+        if reset_viewer and not first and hasattr(self.viewer, "register_ui_callback"):
+            # We skip GUI registration on first call as it is done in newton.examples.run() automatically
             self.viewer.register_ui_callback(lambda ui, ex=self: ex.gui(ui), position="side")
 
         # Reset graph
         self.graph = None
 
         # Warm-up simulation
-        self.solver.step(self.solver.state_0, self.sim_dt)
+        self.setup.step(self.setup.state_0, self.sim_dt)
         self.reset()
 
         # Capture graph again
@@ -328,14 +439,17 @@ class Example:
     def simulate(self):
         for _ in range(self.sim_substeps):
             # Clear and apply forces to the solver state
-            self.solver.state_0.clear_forces()
-            self.viewer.apply_forces(self.solver.state_0)
+            self.setup.state_0.clear_forces()
+            if self.viewer_forces:
+                self.viewer.apply_forces(self.setup.state_0)
+            else:
+                apply_external_force_to_box(self.setup)
 
             # Step solver
-            self.solver.step(self.solver.state_0, self.sim_dt)
+            self.setup.step(self.setup.state_0, self.sim_dt)
 
             # Swap the leading solver state
-            self.solver.state_0, self.solver.state_1 = self.solver.state_1, self.solver.state_0
+            self.setup.state_0, self.setup.state_1 = self.setup.state_1, self.setup.state_0
 
     def step(self):
         if self.graph:
@@ -346,7 +460,7 @@ class Example:
 
     def render(self):
         self.viewer.begin_frame(self.sim_time)
-        self.solver.render(self.viewer)
+        self.setup.render(self.viewer)
         self.viewer.end_frame()
 
     @staticmethod
@@ -354,17 +468,27 @@ class Example:
         return newton.examples.create_parser()
 
     def gui(self, imgui):
+        # Checkbox to toggle force input (applied in viewer, or automatic force ramp-up)
+        clicked, self.viewer_forces = imgui.checkbox("User-applied forces", self.viewer_forces)
+        if clicked:
+            self.init_setup(reset_viewer=False)
+
+        # Toggle for solver backend
         imgui.text("Solver backend")
-        if imgui.begin_combo("##solver_combo", self.solver_names[self.current_solver_id]):
-            for solver_id, solver_name in enumerate(self.solver_names):
-                selected = solver_id == self.current_solver_id
+        if imgui.begin_combo("##solver_combo", self.setup_names[self.current_setup_id]):
+            for solver_id, solver_name in enumerate(self.setup_names):
+                selected = solver_id == self.current_setup_id
                 clicked, _ = imgui.selectable(solver_name, selected)
                 if clicked:
-                    self.current_solver_id = solver_id
-                    self.init_solver()
+                    self.current_setup_id = solver_id
+                    self.init_setup(reset_viewer=True)
                 if selected:
                     imgui.set_item_default_focus()
             imgui.end_combo()
+
+        # Reset button (using the solver-internal reset, rather than fully reloading the example and GUI)
+        if imgui.button("Reset##custom_reset"):
+            self.reset()
 
 
 if __name__ == "__main__":
