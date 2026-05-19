@@ -110,12 +110,10 @@ def _step_time(
 def _apply_external_force_to_box(
     # Inputs:
     gravity: wp.array[wp.vec3],
-    body_mass: wp.array[wp.float32],
+    total_mass: wp.float32,
+    mu: wp.float32,
     time: wp.array[wp.float32],
     contact_count: wp.array[wp.int32],
-    contact_shape0: wp.array[wp.int32],
-    contact_shape1: wp.array[wp.int32],
-    shape_material_mu: wp.array[wp.float32],
     # Outputs:
     state_body_f: wp.array[wp.spatial_vectorf],
 ):
@@ -135,9 +133,6 @@ def _apply_external_force_to_box(
     # Retrieve number of active contacts in the world
     nc = contact_count[0]
 
-    # Retrieve the mass of the box
-    m = 2.0 * body_mass[bid]
-
     # Retrieve the gravitational acceleration
     g = wp.norm_l2(gravity[0])
 
@@ -150,12 +145,7 @@ def _apply_external_force_to_box(
 
     # Apply a time-dependent external force
     if t > t_start and t < t_end and nc > 0:
-        s0 = contact_shape0[0]
-        s1 = contact_shape1[0]
-        mu0 = shape_material_mu[s0]
-        mu1 = shape_material_mu[s1]
-        mu = 0.5 * (mu0 + mu1)  # Get friction coefficient (of first contact)
-        f_max = wp.float32(MAX_FORCE) * m * g * mu
+        f_max = wp.float32(MAX_FORCE) * total_mass * g * mu
         f_ext = (t - t_start) / (t_end - t_start) * f_max
         state_body_f[bid] = wp.spatial_vectorf(f_ext, 0.0, 0.0, 0.0, -0.1 * f_ext, 0.0)
     else:
@@ -167,7 +157,7 @@ def _apply_external_force_to_box(
 ###
 
 
-def apply_external_force_to_box(setup: SolverSetup):
+def apply_external_force_to_box(setup: SolverSetup, total_mass: float, mu: float):
     """
     Applies a time-dependent external force to the box.
     """
@@ -176,12 +166,10 @@ def apply_external_force_to_box(setup: SolverSetup):
         dim=setup.model.body_count,
         inputs=[
             setup.model.gravity,
-            setup.model.body_mass,
+            total_mass,
+            mu,
             setup.time,
             setup.contacts.rigid_contact_count,
-            setup.contacts.rigid_contact_shape0,
-            setup.contacts.rigid_contact_shape1,
-            setup.model.shape_material_mu,
         ],
         outputs=[setup.state_0.body_f],
         device=setup.model.device,
@@ -382,12 +370,22 @@ class Example:
         self.viewer_forces = False
 
         # Define the asset file
-        asset_file = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/Vassilios/sandbox/src/kamino/assets/boxes_stacked_on_plane_articulated.usda"
+        # asset_file = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/Vassilios/sandbox/src/kamino/assets/boxes_stacked_on_plane_articulated_heavy_bottom.usda"
+        asset_file = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/Vassilios/sandbox/src/kamino/assets/boxes_stacked_on_plane_articulated_heavy_top.usda"
 
         # Create the solver setups
         self.setup_kamino = make_setup_solver_kamino(asset_file, self.sim_dt, 5000)
         self.setup_mujoco = make_setup_solver_mujoco(asset_file, self.sim_dt, 5000)
         self.setup_xpbd = make_setup_solver_xpbd(asset_file, self.sim_dt, 5000)
+
+        # Extract total mass, and box-ground friction coefficient
+        self.total_mass = self.setup_kamino.model.body_mass.numpy().sum()
+        shape_body_np = self.setup_kamino.model.shape_body.numpy()
+        shape_material_mu_np = self.setup_kamino.model.shape_material_mu.numpy()
+        mu_box = shape_material_mu_np[next(i for i in range(len(shape_body_np)) if shape_body_np[i] == 0)]
+        mu_ground = shape_material_mu_np[next(i for i in range(len(shape_body_np)) if shape_body_np[i] == -1)]
+        self.mu = 0.5 * (mu_box + mu_ground)
+        msg.notif(f"Total mass = {self.total_mass}, friction coefficient = {self.mu}")
 
         # Solver setup choice
         self.setup_names = ["Kamino", "MuJoCo", "XPBD"]
@@ -449,7 +447,7 @@ class Example:
             if self.viewer_forces:
                 self.viewer.apply_forces(self.setup.state_0)
             else:
-                apply_external_force_to_box(self.setup)
+                apply_external_force_to_box(self.setup, self.total_mass, self.mu)
 
             # Step solver
             self.setup.step(self.setup.state_0, self.sim_dt)
