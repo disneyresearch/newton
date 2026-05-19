@@ -16,6 +16,8 @@ import newton.examples
 # from newton._src.solvers.kamino._src.metrics import SolutionMetricsNewton, SolutionMetricsLogger
 from newton._src.solvers.kamino._src.utils import logger as msg
 
+np.set_printoptions(linewidth=20000, precision=6, threshold=10000, suppress=True)
+
 FORCE_START_TIME = 1.0
 FORCE_END_TIME = 5.0
 MAX_FORCE = 1.5
@@ -47,8 +49,20 @@ class SolverSetup:
     # logger: SolutionMetricsLogger | None = None
 
     def __post_init__(self):
+        self._ref_state = self.model.state()  # Origin state to reset to
         self.state_0 = self.model.state()
         self.state_1 = self.model.state()
+
+        # For MuJoCo: set body_q into joint_q (free joints), otherwise bodies will snap to zero
+        wp.copy(self._ref_state.joint_q, self._ref_state.body_q)
+        # For Kamino: "reset" the states to populate Kamino-specific arrays (to not break state.assign())
+        if hasattr(self.solver, "reset"):
+            self.solver.reset(self._ref_state)
+            self.solver.reset(self.state_0)
+            self.solver.reset(self.state_1)
+        self.state_0.assign(self._ref_state)
+        self.state_1.assign(self._ref_state)
+
         self.control = self.model.control()
         self.contacts = self.model.contacts()
         self.time = wp.zeros(dtype=wp.float32, shape=1, device=self.model.device)
@@ -64,10 +78,10 @@ class SolverSetup:
         wp.launch(_step_time, dim=1, inputs=[sim_dt, self.time])
 
     def reset(self):
-        self.state_0 = self.model.state()
-        self.state_1 = self.model.state()
-        self.control = self.model.control()
-        self.contacts = self.model.contacts()
+        self.state_0.assign(self._ref_state)
+        self.state_1.assign(self._ref_state)
+        self.control.clear()
+        self.contacts.clear()
         self.time.zero_()
         if hasattr(self.solver, "reset"):
             self.solver.reset(self.state_0)
@@ -141,7 +155,7 @@ def _apply_external_force_to_box(
         mu = 0.5 * (mu0 + mu1)  # Get friction coefficient (of first contact)
         f_max = wp.float32(MAX_FORCE) * m * g * mu
         f_ext = (t - t_start) / (t_end - t_start) * f_max
-        state_body_f[bid] = wp.spatial_vectorf(f_ext, 0.0, 0.0, 0.0, 0.0, 0.0)
+        state_body_f[bid] = wp.spatial_vectorf(f_ext, 0.0, 0.0, 0.0, -0.1 * f_ext, 0.0)
     else:
         state_body_f[bid] = wp.spatial_vectorf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
@@ -177,7 +191,7 @@ def apply_external_force_to_box(setup: SolverSetup):
 ###
 
 
-def make_setup_solver_kamino(asset_file: str, q_base: wp.transformf, dt: float, max_frames: int) -> SolverSetup:
+def make_setup_solver_kamino(asset_file: str, dt: float, max_frames: int) -> SolverSetup:
     robot_builder = newton.ModelBuilder(up_axis=newton.Axis.Z)
     newton.solvers.SolverKamino.register_custom_attributes(robot_builder)
     robot_builder.default_shape_cfg.margin = 0.0
@@ -220,37 +234,36 @@ def make_setup_solver_kamino(asset_file: str, q_base: wp.transformf, dt: float, 
         # metrics=metrics,
         # logger=logger,
     )
-    base_q = wp.zeros(shape=(1,), dtype=wp.transformf)
-    base_q.assign([q_base])
-    solver.reset(state_out=setup.state_0, base_q=base_q)
+    solver.reset(state_out=setup.state_0)
     return setup
 
 
-def make_setup_solver_mujoco(asset_file: str, q_base: wp.transformf, dt: float, max_frames: int) -> SolverSetup:
+def make_setup_solver_mujoco(asset_file: str, dt: float, max_frames: int) -> SolverSetup:
     articulation_builder = newton.ModelBuilder(up_axis=newton.Axis.Z)
     newton.solvers.SolverMuJoCo.register_custom_attributes(articulation_builder)
     articulation_builder.default_joint_cfg = newton.ModelBuilder.JointDofConfig(
         limit_ke=1.0e3, limit_kd=1.0e1, friction=1e-5
     )
-    articulation_builder.default_shape_cfg.ke = 2.0e3
-    articulation_builder.default_shape_cfg.kd = 1.0e2
+    articulation_builder.default_shape_cfg.ke = 6.0e3
+    articulation_builder.default_shape_cfg.kd = 1.6e2
     articulation_builder.default_shape_cfg.kf = 1.0e3
     articulation_builder.default_shape_cfg.mu = 0.75
+    articulation_builder.default_shape_cfg.mu_rolling = 0.0
+    articulation_builder.default_shape_cfg.mu_torsional = 0.0
     articulation_builder.add_usd(
         asset_file,
         collapse_fixed_joints=False,
         enable_self_collisions=False,
         hide_collision_shapes=True,
     )
-    articulation_builder.joint_q[:3] = [q_base.p[0], q_base.p[1], q_base.p[2]]
-    if len(articulation_builder.joint_q) > 6:
-        articulation_builder.joint_q[3:7] = [q_base.q[0], q_base.q[1], q_base.q[2], q_base.q[3]]
     builder = newton.ModelBuilder(up_axis=newton.Axis.Z)
     builder.request_state_attributes("body_parent_f")
     builder.request_contact_attributes("force")
     builder.add_world(articulation_builder)
-    builder.default_shape_cfg.ke = 1.0e3
-    builder.default_shape_cfg.kd = 1.0e2
+    builder.default_shape_cfg.ke = 6.0e3
+    builder.default_shape_cfg.kd = 1.6e2
+    builder.default_shape_cfg.mu_rolling = 0.0
+    builder.default_shape_cfg.mu_torsional = 0.0
     builder.add_ground_plane()
     model = builder.finalize()
     solver = newton.solvers.SolverMuJoCo(
@@ -281,11 +294,10 @@ def make_setup_solver_mujoco(asset_file: str, q_base: wp.transformf, dt: float, 
         # metrics=metrics,
         # logger=logger,
     )
-    newton.eval_fk(setup.model, setup.model.joint_q, setup.model.joint_qd, setup.state_0)
     return setup
 
 
-def make_setup_solver_xpbd(asset_file: str, q_base: wp.transformf, dt: float, max_frames: int) -> SolverSetup:
+def make_setup_solver_xpbd(asset_file: str, dt: float, max_frames: int) -> SolverSetup:
     articulation_builder = newton.ModelBuilder(up_axis=newton.Axis.Z)
     newton.solvers.SolverXPBD.register_custom_attributes(articulation_builder)
     articulation_builder.default_joint_cfg = newton.ModelBuilder.JointDofConfig(
@@ -301,9 +313,6 @@ def make_setup_solver_xpbd(asset_file: str, q_base: wp.transformf, dt: float, ma
         enable_self_collisions=False,
         hide_collision_shapes=True,
     )
-    articulation_builder.joint_q[:3] = [q_base.p[0], q_base.p[1], q_base.p[2]]
-    if len(articulation_builder.joint_q) > 6:
-        articulation_builder.joint_q[3:7] = [q_base.q[0], q_base.q[1], q_base.q[2], q_base.q[3]]
     builder = newton.ModelBuilder(up_axis=newton.Axis.Z)
     builder.request_state_attributes("body_parent_f")
     builder.request_contact_attributes("force")
@@ -314,7 +323,7 @@ def make_setup_solver_xpbd(asset_file: str, q_base: wp.transformf, dt: float, ma
     model = builder.finalize()
     solver = newton.solvers.SolverXPBD(
         model,
-        iterations=2,
+        iterations=20,
         soft_body_relaxation=0.9,
         soft_contact_relaxation=0.9,
         joint_linear_relaxation=0.7,
@@ -344,7 +353,6 @@ def make_setup_solver_xpbd(asset_file: str, q_base: wp.transformf, dt: float, ma
         # metrics=metrics,
         # logger=logger,
     )
-    newton.eval_fk(setup.model, setup.model.joint_q, setup.model.joint_qd, setup.state_0)
     return setup
 
 
@@ -374,23 +382,16 @@ class Example:
         # Define the asset file
         asset_file = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/Vassilios/sandbox/src/kamino/assets/box_on_plane_articulated.usda"
 
-        # Define the base pose
-        q_b = wp.quat_identity(dtype=wp.float32)
-        q_base = wp.transformf((0.0, 0.0, 0.1), q_b)
-
         # Create the solver setups
-        self.setup_kamino = make_setup_solver_kamino(asset_file, q_base, self.sim_dt, 5000)
-        self.setup_mujoco = make_setup_solver_mujoco(asset_file, q_base, self.sim_dt, 5000)
-        self.setup_xpbd = make_setup_solver_xpbd(asset_file, q_base, self.sim_dt, 5000)
+        self.setup_kamino = make_setup_solver_kamino(asset_file, self.sim_dt, 5000)
+        self.setup_mujoco = make_setup_solver_mujoco(asset_file, self.sim_dt, 5000)
+        self.setup_xpbd = make_setup_solver_xpbd(asset_file, self.sim_dt, 5000)
 
         # Solver setup choice
         self.setup_names = ["Kamino", "MuJoCo", "XPBD"]
         self.setups = [self.setup_kamino, self.setup_mujoco, self.setup_xpbd]
         self.current_setup_id = 0
         self.init_setup(reset_viewer=True, first=True)
-
-        # Logging settings
-        np.set_printoptions(linewidth=20000, precision=6, threshold=10000, suppress=True)
 
     @property
     def setup(self):
@@ -497,6 +498,6 @@ class Example:
 if __name__ == "__main__":
     parser = Example.create_parser()
     viewer, args = newton.examples.init(parser)
-    example = Example(viewer, args, use_graph=False, start_paused=False)
+    example = Example(viewer, args, use_graph=True, start_paused=False)
 
     newton.examples.run(example, args)

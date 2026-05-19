@@ -49,10 +49,20 @@ class SolverSetup:
     # logger: SolutionMetricsLogger | None = None
 
     def __post_init__(self):
+        self._ref_state = self.model.state()  # Origin state to reset to
         self.state_0 = self.model.state()
-        wp.copy(self.state_0.joint_q, self.state_0.body_q)  # Initialize joint_q (free joint) with body poses
         self.state_1 = self.model.state()
-        wp.copy(self.state_1.joint_q, self.state_1.body_q)  # Initialize joint_q (free joint) with body poses
+
+        # For MuJoCo: set body_q into joint_q (free joints), otherwise bodies will snap to zero
+        wp.copy(self._ref_state.joint_q, self._ref_state.body_q)
+        # For Kamino: "reset" the states to populate Kamino-specific arrays (to not break state.assign())
+        if hasattr(self.solver, "reset"):
+            self.solver.reset(self._ref_state)
+            self.solver.reset(self.state_0)
+            self.solver.reset(self.state_1)
+        self.state_0.assign(self._ref_state)
+        self.state_1.assign(self._ref_state)
+
         self.control = self.model.control()
         self.contacts = self.model.contacts()
         self.time = wp.zeros(dtype=wp.float32, shape=1, device=self.model.device)
@@ -68,14 +78,11 @@ class SolverSetup:
         wp.launch(_step_time, dim=1, inputs=[sim_dt, self.time])
 
     def reset(self):
-        self.state_0 = self.model.state()
-        wp.copy(self.state_0.joint_q, self.state_0.body_q)  # Initialize joint_q (free joint) with body poses
-        self.state_1 = self.model.state()
-        wp.copy(self.state_1.joint_q, self.state_1.body_q)  # Initialize joint_q (free joint) with body poses
-        self.control = self.model.control()
-        self.contacts = self.model.contacts()
+        self.state_0.assign(self._ref_state)
+        self.state_1.assign(self._ref_state)
+        self.control.clear()
+        self.contacts.clear()
         self.time.zero_()
-        self.count = 0
         if hasattr(self.solver, "reset"):
             self.solver.reset(self.state_0)
 
@@ -493,6 +500,6 @@ class Example:
 if __name__ == "__main__":
     parser = Example.create_parser()
     viewer, args = newton.examples.init(parser)
-    example = Example(viewer, args, use_graph=False, start_paused=False)
+    example = Example(viewer, args, use_graph=True, start_paused=False)
 
     newton.examples.run(example, args)
