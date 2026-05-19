@@ -1268,7 +1268,7 @@ class ForwardKinematicsSolver:
         self,
         bodies_q: wp.array[wp.transformf],
         pos_control_transforms: wp.array[wp.transformf],
-        world_mask: wp.array[wp.bool],
+        world_mask: wp.array[wp.int32],
     ):
         """
         Convenience function updating the constraints Jacobian, given body poses and position-control
@@ -1282,7 +1282,7 @@ class ForwardKinematicsSolver:
 
     def _update_lhs(
         self,
-        world_mask: wp.array[wp.bool],
+        world_mask: wp.array[wp.int32],
     ):
         """
         Convenience function updating the system left-hand side (J^T * J + regularization, optionally),
@@ -1310,7 +1310,7 @@ class ForwardKinematicsSolver:
     def _update_gradient(
         self,
         bodies_q: wp.array[wp.transformf],
-        world_mask: wp.array[bool],
+        world_mask: wp.array[wp.int32],
     ):
         """
         Convenience function updating the objective gradient (J^T * constraints + regularization, optionally),
