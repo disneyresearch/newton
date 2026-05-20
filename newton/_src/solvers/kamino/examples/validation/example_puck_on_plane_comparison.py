@@ -6,6 +6,7 @@
 ###########################################################################
 
 import dataclasses
+import os
 
 import numpy as np
 import warp as wp
@@ -15,6 +16,7 @@ import newton.examples
 
 # from newton._src.solvers.kamino._src.metrics import SolutionMetricsNewton, SolutionMetricsLogger
 from newton._src.solvers.kamino._src.utils import logger as msg
+from newton.tests import get_kamino_assets_directory
 
 np.set_printoptions(linewidth=20000, precision=6, threshold=10000, suppress=True)
 
@@ -380,7 +382,8 @@ class Example:
         self.viewer_forces = False
 
         # Define the asset file
-        asset_file = "D:/gmaloisel/Documents/Quick access shortcuts/Kamino - Data/Vassilios/sandbox/src/kamino/assets/puck_on_plane_articulated.usda"
+        assets_dir = os.path.join(get_kamino_assets_directory(), "validation")
+        asset_file = os.path.join(assets_dir, "puck_on_plane_articulated.usda")
 
         # Create the solver setups
         self.setup_kamino = make_setup_solver_kamino(asset_file, self.sim_dt, 5000)
