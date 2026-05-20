@@ -55,8 +55,6 @@ class SolverSetup:
         self.state_0 = self.model.state()
         self.state_1 = self.model.state()
 
-        # For MuJoCo: set body_q into joint_q (free joints), otherwise bodies will snap to zero
-        wp.copy(self._ref_state.joint_q, self._ref_state.body_q)
         # For Kamino: "reset" the states to populate Kamino-specific arrays (to not break state.assign())
         if hasattr(self.solver, "reset"):
             self.solver.reset(self._ref_state)
