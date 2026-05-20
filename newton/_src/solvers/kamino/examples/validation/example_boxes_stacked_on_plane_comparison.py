@@ -313,7 +313,7 @@ def make_setup_solver_xpbd(asset_file: str, dt: float, max_frames: int) -> Solve
     model = builder.finalize()
     solver = newton.solvers.SolverXPBD(
         model,
-        iterations=20,
+        iterations=200,
         soft_body_relaxation=0.9,
         soft_contact_relaxation=0.9,
         joint_linear_relaxation=0.7,

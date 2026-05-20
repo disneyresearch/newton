@@ -6,6 +6,7 @@
 ###########################################################################
 
 import dataclasses
+import os
 
 import numpy as np
 import warp as wp
@@ -15,12 +16,18 @@ import newton.examples
 
 # from newton._src.solvers.kamino._src.metrics import SolutionMetricsNewton, SolutionMetricsLogger
 from newton._src.solvers.kamino._src.utils import logger as msg
+from newton._src.solvers.kamino.examples import get_examples_output_path
 
 np.set_printoptions(linewidth=20000, precision=6, threshold=10000, suppress=True)
 
 FORCE_START_TIME = 1.0
 FORCE_END_TIME = 5.0
 MAX_FORCE = 1.5
+RECORD_END_TIME = 7.0
+
+MUJOCO_KE = 6.0e3
+MUJOCO_KD = 2.0 * np.sqrt(MUJOCO_KE)  # Set K_d for critical damping
+MUJOCO_IMPRATIO = 100.0
 
 
 ###
@@ -244,9 +251,8 @@ def make_setup_solver_mujoco(asset_file: str, dt: float, max_frames: int) -> Sol
     articulation_builder.default_joint_cfg = newton.ModelBuilder.JointDofConfig(
         limit_ke=1.0e3, limit_kd=1.0e1, friction=1e-5
     )
-    articulation_builder.default_shape_cfg.ke = 6.0e3
-    articulation_builder.default_shape_cfg.kd = 1.6e2
-    articulation_builder.default_shape_cfg.kf = 1.0e3
+    articulation_builder.default_shape_cfg.ke = MUJOCO_KE
+    articulation_builder.default_shape_cfg.kd = MUJOCO_KD
     articulation_builder.default_shape_cfg.mu = 0.75
     articulation_builder.default_shape_cfg.mu_rolling = 0.0
     articulation_builder.default_shape_cfg.mu_torsional = 0.0
@@ -260,8 +266,8 @@ def make_setup_solver_mujoco(asset_file: str, dt: float, max_frames: int) -> Sol
     builder.request_state_attributes("body_parent_f")
     builder.request_contact_attributes("force")
     builder.add_world(articulation_builder)
-    builder.default_shape_cfg.ke = 6.0e3
-    builder.default_shape_cfg.kd = 1.6e2
+    builder.default_shape_cfg.ke = MUJOCO_KE
+    builder.default_shape_cfg.kd = MUJOCO_KD
     builder.default_shape_cfg.mu_rolling = 0.0
     builder.default_shape_cfg.mu_torsional = 0.0
     builder.add_ground_plane()
@@ -269,7 +275,7 @@ def make_setup_solver_mujoco(asset_file: str, dt: float, max_frames: int) -> Sol
     solver = newton.solvers.SolverMuJoCo(
         model,
         cone="elliptic",
-        impratio=100,
+        impratio=MUJOCO_IMPRATIO,
         iterations=200,
         ls_iterations=100,
         nconmax=46,
@@ -376,6 +382,14 @@ class Example:
         self.use_graph = use_graph
         self.start_paused = start_paused
 
+        self.record_traj = False
+        if self.record_traj:
+            self.frame_id = 0
+            self.num_recording_frames = int(np.floor(RECORD_END_TIME / self.viewer_dt)) + 1
+            self.traj = np.zeros((self.num_recording_frames, 3))
+            self.recording_folder = os.path.join(get_examples_output_path(), "box_on_plane")
+            os.makedirs(self.recording_folder, exist_ok=True)
+
         # External forces: applied in viewer vs automatically (force ramp up)
         self.viewer_forces = False
 
@@ -405,6 +419,8 @@ class Example:
             self.graph = capture.graph
 
     def reset(self):
+        if self.record_traj:
+            self.frame_id = 0
         self.setup.reset()
 
     def init_setup(self, reset_viewer=True, first=False):
@@ -456,6 +472,15 @@ class Example:
             self.setup.state_0, self.setup.state_1 = self.setup.state_1, self.setup.state_0
 
     def step(self):
+        if self.record_traj:
+            if self.frame_id < self.num_recording_frames:
+                self.traj[self.frame_id] = self.setup.state_0.body_q.numpy()[0, :3]
+                self.frame_id += 1
+                if self.frame_id == self.num_recording_frames:
+                    solver_name = self.setup_names[self.current_setup_id]
+                    if solver_name == "MuJoCo":
+                        solver_name = f"{solver_name}_{MUJOCO_KE}_{MUJOCO_IMPRATIO}"
+                    np.save(os.path.join(self.recording_folder, f"traj_{solver_name}.npy"), self.traj)
         if self.graph:
             wp.capture_launch(self.graph)
         else:
