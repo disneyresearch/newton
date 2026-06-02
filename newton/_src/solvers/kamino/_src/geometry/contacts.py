@@ -36,6 +36,15 @@ from .....sim.model import Model
 from .....sim.state import State
 from ..core.math import COS_PI_6, UNIT_X, UNIT_Y
 from ..core.model import ModelKamino
+from ..core.types import (
+    int32,
+    quatf,
+    to_warp_int32_array,
+    vec2f,
+    vec2i,
+    vec3f,
+    vec4f,
+)
 from ..utils import logger as msg
 from .keying import build_pair_key2
 
@@ -783,19 +792,19 @@ class ContactsKamino:
             self._data = ContactsKaminoData(
                 model_max_contacts_host=model_max_contacts,
                 world_max_contacts_host=world_max_contacts,
-                model_max_contacts=wp.array([model_max_contacts], dtype=wp.int32),
-                model_active_contacts=wp.zeros(shape=1, dtype=wp.int32),
-                world_max_contacts=wp.array(world_max_contacts, dtype=wp.int32),
-                world_active_contacts=wp.zeros(shape=len(world_max_contacts), dtype=wp.int32),
-                wid=wp.full(value=-1, shape=(model_max_contacts,), dtype=wp.int32),
-                cid=wp.full(value=-1, shape=(model_max_contacts,), dtype=wp.int32),
-                gid_AB=wp.full(value=wp.vec2i(-1, -1), shape=(model_max_contacts,), dtype=wp.vec2i),
-                bid_AB=wp.full(value=wp.vec2i(-1, -1), shape=(model_max_contacts,), dtype=wp.vec2i),
-                position_A=wp.zeros(shape=(model_max_contacts,), dtype=wp.vec3f),
-                position_B=wp.zeros(shape=(model_max_contacts,), dtype=wp.vec3f),
-                gapfunc=wp.zeros(shape=(model_max_contacts,), dtype=wp.vec4f),
-                frame=wp.zeros(shape=(model_max_contacts,), dtype=wp.quatf),
-                material=wp.zeros(shape=(model_max_contacts,), dtype=wp.vec2f),
+                model_max_contacts=to_warp_int32_array([model_max_contacts]),
+                model_active_contacts=wp.zeros(shape=1, dtype=int32),
+                world_max_contacts=to_warp_int32_array(world_max_contacts),
+                world_active_contacts=wp.zeros(shape=len(world_max_contacts), dtype=int32),
+                wid=wp.full(value=-1, shape=(model_max_contacts,), dtype=int32),
+                cid=wp.full(value=-1, shape=(model_max_contacts,), dtype=int32),
+                gid_AB=wp.full(value=vec2i(-1, -1), shape=(model_max_contacts,), dtype=vec2i),
+                bid_AB=wp.full(value=vec2i(-1, -1), shape=(model_max_contacts,), dtype=vec2i),
+                position_A=wp.zeros(shape=(model_max_contacts,), dtype=vec3f),
+                position_B=wp.zeros(shape=(model_max_contacts,), dtype=vec3f),
+                gapfunc=wp.zeros(shape=(model_max_contacts,), dtype=vec4f),
+                frame=wp.zeros(shape=(model_max_contacts,), dtype=quatf),
+                material=wp.zeros(shape=(model_max_contacts,), dtype=vec2f),
                 margins=wp.zeros(shape=(model_max_contacts,), dtype=wp.vec2f),
                 key=wp.zeros(shape=(model_max_contacts,), dtype=wp.uint64),
                 reaction=wp.zeros(shape=(model_max_contacts,), dtype=wp.vec3f),
