@@ -17,6 +17,7 @@ from .....sim import Model
 from .bodies import RigidBodiesData, RigidBodiesModel
 from .control import ControlKamino
 from .conversions import (
+    convert_geom_offset_origin_to_com,
     convert_geometries,
     convert_joints,
     convert_rigid_bodies,
