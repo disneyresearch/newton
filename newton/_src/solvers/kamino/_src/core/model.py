@@ -17,7 +17,6 @@ from .....sim import Model
 from .bodies import RigidBodiesData, RigidBodiesModel
 from .control import ControlKamino
 from .conversions import (
-    convert_geom_offset_origin_to_com,
     convert_geometries,
     convert_joints,
     convert_rigid_bodies,
@@ -759,18 +758,6 @@ class ModelKamino:
             # Materials
             model_materials = materials_manager.make_materials_model()
             model_material_pairs = materials_manager.make_material_pairs_model()
-
-        ###
-        # Post-processing
-        ###
-
-        # Convert shape offsets from body-frame-relative to COM-relative
-        convert_geom_offset_origin_to_com(
-            model_bodies.i_r_com_i,
-            model.shape_body,
-            model.shape_transform,
-            model_geoms.offset,
-        )
 
         # Construct and return the new ModelKamino instance
         return ModelKamino(
