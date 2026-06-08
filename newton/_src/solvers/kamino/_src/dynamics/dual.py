@@ -627,9 +627,9 @@ def _build_free_velocity_bias_contacts(
     # The gap-function value (penetration_k) is the margin-shifted
     # signed distance: negative means penetration past the resting
     # separation, zero means at rest, positive means within the
-    # detection gap. A dead-zone of config.delta filters out
-    # floating-point noise on nearly-touching contacts.
-    penetration_k = wp.where(distance_k < 0.0 and distance_k > -config.delta, 0.0, distance_k)
+    # detection gap. A dead-zone of config.delta on either side filters
+    # out floating-point noise on nearly-touching contacts.
+    penetration_k = wp.where(wp.abs(distance_k) < config.delta, 0.0, distance_k)
 
     # Compute the per-contact penetration error reduction term
     # NOTE#1: Penetrations are represented as penetration_k < 0
@@ -640,10 +640,7 @@ def _build_free_velocity_bias_contacts(
     # Gate contact stabilization for restitutive impacts with
     # critical restitution coefficients (i.e. epsilon_k >= 1.0)
     # NOTE: Otherwise the bias would be too large and destabilize the solver
-    if epsilon_k >= 1.0:
-        alpha = 0.0
-    else:
-        alpha = 1.0
+    alpha = wp.where(epsilon_k >= 1.0, 0.0, 1.0)
 
     # Store the contact constraint stabilization bias in the output vector
     # NOTE: We still write zeros to overwrite previous values

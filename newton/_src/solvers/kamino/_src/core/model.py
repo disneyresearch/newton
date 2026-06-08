@@ -691,9 +691,6 @@ class ModelKamino:
         Args:
             model:
                 The source :class:`newton.Model` instance to be converted.
-            overwrite_source_model:
-                Whether to overwrite the source model with
-                the converted model. Defaults to `True`.
         """
 
         # Ensure the base model is valid
@@ -753,7 +750,12 @@ class ModelKamino:
             model_joints = convert_joints(model, model_size, model_info)
 
             # Geometries
-            model_geoms = convert_geometries(model, model_size, model_bodies, materials_manager)
+            model_geoms = convert_geometries(
+                model=model,
+                model_size=model_size,
+                model_bodies=model_bodies,
+                materials_manager=materials_manager,
+            )
 
             # Materials
             model_materials = materials_manager.make_materials_model()
