@@ -434,19 +434,26 @@ class ContactsKamino:
         Args:
             model:
                 The model container holding the time-invariant data of the system being simulated.\n
-                If provided, the contacts will be finalized using the contact allocation meta-data of the model.\n
-                If `None`, the contacts will be created empty without allocating data, and
-                can be finalized later by providing a model to the `finalize` method.\n
+                If provided, the contacts will be finalized using the contact allocation meta-data of the model.
+                Cannot be specified together with `capacity`.\n
+                If `None``, and `capacity` is also `None`, the contacts will be created empty without
+                allocating data, and can be finalized later by providing model/capacity to `finalize`.
             capacity:
-                The maximum number of contacts to allocate.\n
-                If not provided, the contact allocation meta-data of the model will be used.\n
-                If an integer is provided, it specifies the capacity for a single world.\n
+                The maximum number of contacts to allocate if no model is provided.\n
+                If an integer is provided, it specifies the capacity for a single world.
                 If a list of integers is provided, it specifies the capacity for each world.
+                Cannot be specified together with `model`.
             default_max_contacts:
-                The default maximum number of contacts per world.\n
-                If `None`, uses the default value of 1000.
+                The default maximum number of contacts per world, if no model and no positive capacity
+                are provided.\n
+                If `None`, uses the default value of 128.
             device:
                 The device on which to allocate the contacts data.
+            remappable:
+                Whether to allocate a buffer necessary for consistent mapping of Kamino and Newton
+                contacts during conversions. Defaults to `False`, to be set to `True` if these
+                contacts need to be converted from/to Newton contacts (e.g. if Kamino is used
+                through the Newton API).
         """
         # Declare and initialize the default maximum number of contacts per world
         self._default_max_world_contacts: int = DEFAULT_WORLD_MAX_CONTACTS
@@ -523,7 +530,7 @@ class ContactsKamino:
     @property
     def model_max_contacts(self) -> wp.array[wp.int32]:
         """
-        Returns the number of active contacts per model.\n
+        Returns the maximum number contacts pre-allocated across all worlds in the model.\n
         Shape of ``(1,)`` and type :class:`int32`.
         """
         self._assert_has_data()
@@ -721,16 +728,20 @@ class ContactsKamino:
         Args:
             model:
                 The model container holding the time-invariant data of the system being simulated.\n
-                If provided, the contacts will be finalized using the contact allocation meta-data of the model.\n
-                If `None`, the contacts will be created empty without allocating data, and
-                can be finalized later by providing a model to the `finalize` method.\n
+                If provided, the contacts will be finalized using the contact allocation meta-data of the model.
+                Cannot be specified together with `capacity`.
             capacity:
-                The maximum number of contacts to allocate.\n
-                If not provided, the contact allocation meta-data of the model will be used.\n
-                If an integer is provided, it specifies the capacity for a single world.\n
+                The maximum number of contacts to allocate if no model is provided.\n
+                If an integer is provided, it specifies the capacity for a single world.
                 If a list of integers is provided, it specifies the capacity for each world.
+                Cannot be specified together with `model`.
             device:
-                The device on which to allocate the contacts data.
+                The device on which to allocate the contacts data, if no model is provided.
+            remappable:
+                Whether to allocate a buffer necessary for consistent mapping of Kamino and Newton
+                contacts during conversions. Defaults to `False`, to be set to `True` if these
+                contacts need to be converted from/to Newton contacts (e.g. if Kamino is used
+                through the Newton API).
         """
         # Raise errors if both model and capacity are provided or both are None
         if model is not None and capacity is not None:
@@ -847,7 +858,8 @@ class ContactsKamino:
 def _convert_contacts_newton_to_kamino(
     # Inputs:
     num_worlds: wp.int32,
-    max_converted_contacts: wp.int32,
+    kamino_model_max_contacts: wp.array[wp.int32],
+    kamino_world_max_contacts: wp.array[wp.int32],
     newton_count: wp.array[wp.int32],
     newton_shape0: wp.array[wp.int32],
     newton_shape1: wp.array[wp.int32],
@@ -905,11 +917,9 @@ def _convert_contacts_newton_to_kamino(
     # Retrieve the contact index for this thread
     cid = wp.tid()
 
-    # Retrieve the total number of active contacts to convert
-    num_active = wp.min(newton_count[0], max_converted_contacts)
-
     # Skip conversion if this contact index exceeds the number
-    # of contacts to convert or the maximum output capacity.
+    # of contacts to convert.
+    num_active = newton_count[0]
     if cid >= num_active:
         return
 
@@ -928,6 +938,10 @@ def _convert_contacts_newton_to_kamino(
         wid = wid_1
     if wid < 0 or wid >= num_worlds:
         return
+
+    # Retrieve per-world/global contact capacities
+    world_max_contacts = kamino_world_max_contacts[wid]
+    model_max_contacts = kamino_model_max_contacts[0]
 
     # Body-local → world-space
     X_0 = wp.transform_identity()
@@ -990,10 +1004,15 @@ def _convert_contacts_newton_to_kamino(
     gapfunc = wp.vec4f(normal[0], normal[1], normal[2], distance)
     q_frame = wp.quat_from_matrix(make_contact_frame_znorm(normal))
 
-    # Increment the number of active contacts in the model and world
-    mcid = wp.atomic_add(kamino_model_active, 0, 1)
+    # Safely increment the active contact counters (see notes in _write_contact_unified_kamino in unified.py)
     wcid = wp.atomic_add(kamino_world_active, wid, 1)
-    if mcid >= max_converted_contacts:
+    if wcid >= world_max_contacts:
+        wp.atomic_sub(kamino_world_active, wid, 1)
+        return
+    mcid = wp.atomic_add(kamino_model_active, 0, 1)
+    if mcid >= model_max_contacts:
+        wp.atomic_sub(kamino_model_active, 0, 1)
+        wp.atomic_sub(kamino_world_active, wid, 1)
         return
 
     # Store the contact data in the Kamino format if the contact is valid
@@ -1197,7 +1216,6 @@ def _convert_existing_contacts_kamino_to_newton(
     # Skip conversion if this contact index exceeds the number of active
     # contacts or it has no mapping to the target Newton contacts container.
     if cid >= num_active or cid_out < 0:
-        newton_force[cid] = wp.spatial_vectorf()
         return
 
     # Retrieve contact-specific data
@@ -1331,7 +1349,8 @@ def convert_contacts_newton_to_kamino(
         dim=max_converted_contacts,
         inputs=[
             wp.int32(model.world_count),
-            wp.int32(max_converted_contacts),
+            contacts_out.model_max_contacts,
+            contacts_out.world_max_contacts,
             contacts_in.rigid_contact_count,
             contacts_in.rigid_contact_shape0,
             contacts_in.rigid_contact_shape1,
