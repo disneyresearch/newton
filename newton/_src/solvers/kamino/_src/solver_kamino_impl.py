@@ -18,7 +18,7 @@ from ....sim import Contacts, ModelFlags, State
 from ...solver import SolverBase
 
 # Kamino imports
-from ..solver_kamino import SolverKamino
+from ..solver_kamino import ResetConfigKamino, SolverKamino
 from .core.bodies import update_body_inertias, update_body_wrenches
 from .core.control import ControlKamino
 from .core.data import DataKamino
@@ -381,55 +381,29 @@ class SolverKaminoImpl(SolverBase):
 
     def reset(
         self,
-        state_out: StateKamino,
+        state: StateKamino,
         world_mask: wp.array | None = None,
-        actuator_q: wp.array | None = None,
-        actuator_u: wp.array | None = None,
-        joint_q: wp.array | None = None,
-        joint_u: wp.array | None = None,
-        base_q: wp.array | None = None,
-        base_u: wp.array | None = None,
-        bodies_q: wp.array | None = None,
-        bodies_u: wp.array | None = None,
+        reset_config: ResetConfigKamino | None = None,
     ):
         """
-        Resets the simulation state given a combination of desired base body
-        and joint states, as well as an optional per-world mask array indicating
-        which worlds should be reset. The reset state is written to `state_out`.
+        Reset the Kamino solver state.
 
-        For resets given absolute quantities like base body poses, the
-        `state_out` must initially contain the current state of the simulation.
+        Performs a configurable in-place reset of the simulation state, in all or a subset
+        of worlds, setting body poses and velocities selectively to default or current values,
+        or as per joint coordinates/velocities, using a forward kinematics solve.
+        This is optionally combined with a reset of the pose and velocity of the floating base.
+
+        All state components are reset consistently with the new body poses and velocities
+        (unless prescribed otherwise by state flags), and solver-internal buffers are cleared.
 
         Args:
-            state_out (StateKamino):
-                The output state container to which the reset state data is written.
-            world_mask (wp.array, optional):
-                Optional array of per-world masks indicating which worlds should be reset.\n
-                Shape of `(num_worlds,)` and type :class:`wp.bool`
-            actuator_q (wp.array, optional):
-                Optional array of target actuated joint coordinates.\n
-                Shape of `(num_actuated_joint_coords,)` and type :class:`wp.float32`
-            actuator_u (wp.array, optional):
-                Optional array of target actuated joint DoF velocities.\n
-                Shape of `(num_actuated_joint_dofs,)` and type :class:`wp.float32`
-            joint_q (wp.array, optional):
-                Optional array of target joint coordinates.\n
-                Shape of `(num_joint_coords,)` and type :class:`wp.float32`
-            joint_u (wp.array, optional):
-                Optional array of target joint DoF velocities.\n
-                Shape of `(num_joint_dofs,)` and type :class:`wp.float32`
-            base_q (wp.array, optional):
-                Optional array of target base body poses.\n
-                Shape of `(num_worlds,)` and type :class:`wp.transformf`
-            base_u (wp.array, optional):
-                Optional array of target base body twists.\n
-                Shape of `(num_worlds,)` and type :class:`wp.spatial_vectorf`
-            bodies_q (wp.array, optional):
-                Optional array of target body poses.\n
-                Shape of `(num_bodies,)` and type :class:`wp.transformf`
-            bodies_u (wp.array, optional):
-                Optional array of target body twists.\n
-                Shape of `(num_bodies,)` and type :class:`wp.spatial_vectorf`
+            state: The simulation state to reset (modified in place).
+            world_mask: Optional array of per-world masks indicating which
+                worlds should be reset.
+                Shape of ``(num_worlds,)`` and type :class:`wp.int8` | :class:`wp.bool`.
+            reset_config: Optional reset configuration, controlling the reset behavior
+                for body poses/velocities as well as floating base pose/velocity.
+                If not provided, all components are reset to default (initial) values.
         """
 
         # Ensure the input reset targets are valid
