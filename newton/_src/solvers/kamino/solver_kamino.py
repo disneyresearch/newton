@@ -124,24 +124,25 @@ class ResetConfigKamino:
     """
     Reset option for the floating base pose:
     - ToDefault: reset the base pose to its initial value.
-    - Preserve: if body poses are preserved, do nothing more. Otherwise, read the base pose from
-      current joint coordinates (if a base joint was set) or body poses (otherwise), and transform the
-      new body poses to match that base pose (preserving relative body poses).
-    - FromJointQ: extracts base joint coordinates from joint coordinates, and transforms all bodies
-      accordingly, preserving relative body poses. Only applicable if a base joint was set.
-    - FromBaseQ: sets the provided base pose to the base body, and transforms all bodies accordingly.
+    - Preserve: preserve the current base pose, as read from current joint coordinates (if a base joint
+      was set) or body poses (otherwise).
+    - FromJointQ: read the base pose from joint coordinates, assuming a base joint was set. Behaves
+      like ToDefault otherwise (as a fallback).
+    - FromBaseQ: use the provided base pose.
+    Body poses and velocities are transformed (if needed) to match the prescribed base pose, while
+    preserving relative poses and velocities.
     """
 
     base_velocity: ToDefault | Preserve | FromJointU | FromBaseU = ToDefault()
     """
     Reset option for the floating base velocity:
     - ToDefault: reset the base velocity to zero.
-    - Preserve: if body poses and velocities are preserved, do nothing more. Otherwise, read the base
-      velocity from current joint velocities (if a base joint was set) or body velocities (otherwise), and
-      compose it with the new body velocities (preserving relative body velocities).
-    - FromJointU: extracts the base joint velocity from joint velocities, and compose it with body
-      velocities, preserving relative body velocities. Only applicable if a base joint was set.
-    - FromBaseU: sets the provided base velocity to the base body, and compose it with body velocities.
+    - Preserve: preserve the current base velocity, as read from current joint velocities (if a base joint
+      was set) or body velocities (otherwise), up to transformation due to the new base pose if applicable.
+    - FromJointU: read the base velocity from joint velocities, assuming a base joint was set. Behaves
+      like ToDefault otherwise (as a fallback).
+    - FromBaseU: use the provided base velocity.
+    Body velocities are updated to match the prescribed base velocity, while preserving relative velocities.
     """
 
     @classmethod
