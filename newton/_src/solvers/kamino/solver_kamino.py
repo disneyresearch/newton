@@ -49,7 +49,7 @@ __all__ = ["ResetConfigKamino", "SolverKamino"]
 ###
 
 
-@dataclass(frozen=True)
+@dataclass
 class ResetConfigKamino:
     """
     Configuration for a call to the reset() operation, specifying the behaviour (common or separate)
@@ -516,6 +516,9 @@ class SolverKamino(SolverBase):
     The module is imported and cached on the first instantiation of
     the solver to avoid import overhead if the solver is not used.
     """
+
+    ResetConfig = ResetConfigKamino
+    """ Defines a type alias of the reset configuration container. """
 
     def __init__(
         self,

@@ -10,7 +10,7 @@ import warp as wp
 from ..core.bodies import transform_body_inertial_properties
 from ..core.data import DataKamino
 from ..core.joints import JointDoFType
-from ..core.math import screw, screw_angular, screw_linear
+from ..core.math import quat_from_x_rot, quat_from_y_rot, quat_from_z_rot, screw, screw_angular, screw_linear
 from ..core.model import ModelKamino
 from ..core.state import StateKamino
 from ..core.types import float32, int32, mat33f, quatf, transformf, vec3f, vec6f
@@ -20,7 +20,7 @@ from ..kinematics.joints import (
     joint_constraint_velocity_residual_universal,
     make_write_joint_data,
 )
-from ..solvers.fk.kernels import _correct_joint_angle, _correct_joint_quaternion
+from ..solvers.fk.kernels import _correct_joint_angle, _correct_joint_quaternion, read_quat_from_array
 
 ###
 # Module interface
@@ -228,11 +228,58 @@ def _compute_and_write_joint_coords_and_vel(
         wp.static(make_compute_and_write_joint_vel(JointDoFType.UNIVERSAL))(q_j, u_j, dofs_offset, joint_u)
 
 
+@wp.func
+def _get_joint_rel_transform_from_coords(
+    dof_type: int32,
+    coord_offset: int32,
+    joint_q: wp.array[float32],
+) -> transformf:
+    # Initialize transform to identity
+    t = wp.vec3f(0.0, 0.0, 0.0)
+    q = wp.quatf(0.0, 0.0, 0.0, 1.0)
+
+    # Overwrite transform base on joint type and coords
+    if dof_type == JointDoFType.CARTESIAN:
+        t[0] = joint_q[coord_offset]
+        t[1] = joint_q[coord_offset + 1]
+        t[2] = joint_q[coord_offset + 2]
+    elif dof_type == JointDoFType.CYLINDRICAL:
+        t[0] = joint_q[coord_offset]
+        q = quat_from_x_rot(joint_q[coord_offset + 1])
+    elif dof_type == JointDoFType.FIXED:
+        pass  # No dofs to apply
+    elif dof_type == JointDoFType.FREE:
+        t[0] = joint_q[coord_offset]
+        t[1] = joint_q[coord_offset + 1]
+        t[2] = joint_q[coord_offset + 2]
+        q = read_quat_from_array(joint_q, coord_offset + 3, True)
+    elif dof_type == JointDoFType.GIMBAL:
+        q_x = quat_from_x_rot(joint_q[coord_offset])
+        q_y = quat_from_y_rot(joint_q[coord_offset + 1])
+        q_z = quat_from_z_rot(joint_q[coord_offset + 2])
+        q = q_x * q_y * q_z
+    elif dof_type == JointDoFType.PRISMATIC:
+        t[0] = joint_q[coord_offset]
+    elif dof_type == JointDoFType.REVOLUTE:
+        q = quat_from_x_rot(joint_q[coord_offset])
+    elif dof_type == JointDoFType.SPHERICAL:
+        q = read_quat_from_array(joint_q, coord_offset, True)
+    elif dof_type == JointDoFType.UNIVERSAL:
+        q_x = quat_from_x_rot(joint_q[coord_offset])
+        q_y = quat_from_y_rot(joint_q[coord_offset + 1])
+        q = q_x * q_y
+    else:
+        assert False, "Unexpected joint dof type"  # noqa: B011
+
+    return transformf(t, q)
+
+
 @wp.kernel
 def _get_base_q_from_joint_q_and_body_q(
     # Inputs:
     model_base_joint_index: wp.array[int32],
     model_base_body_index: wp.array[int32],
+    model_joint_dof_type: wp.array[int32],
     model_joint_coords_offset: wp.array[int32],
     state_joint_q: wp.array[float32],
     state_body_q: wp.array[transformf],
@@ -250,18 +297,9 @@ def _get_base_q_from_joint_q_and_body_q(
     # Read base_q from joint_q if a base joint was set for this world
     base_joint_id = model_base_joint_index[wid]
     if base_joint_id >= 0:
+        dof_type = model_joint_dof_type[base_joint_id]
         coords_offset = model_joint_coords_offset[base_joint_id]
-        num_coords = model_joint_coords_offset[base_joint_id + 1] - coords_offset
-        assert num_coords == 7  # Note: only free joint as base joint supported right now
-        base_q[wid] = wp.transformf(
-            state_joint_q[coords_offset],
-            state_joint_q[coords_offset + 1],
-            state_joint_q[coords_offset + 2],
-            state_joint_q[coords_offset + 3],
-            state_joint_q[coords_offset + 4],
-            state_joint_q[coords_offset + 5],
-            state_joint_q[coords_offset + 6],
-        )
+        base_q[wid] = _get_joint_rel_transform_from_coords(dof_type, coords_offset, state_joint_q)
 
     # Otherwise read base_q from body_q if a base body was set for this world
     else:
@@ -1498,6 +1536,7 @@ def get_base_q_from_joint_q_and_body_q(
         inputs=[
             model.info.base_joint_index,
             model.info.base_body_index,
+            model.joints.dof_type,
             model.joints.coords_offset,
             joint_q,
             body_q,

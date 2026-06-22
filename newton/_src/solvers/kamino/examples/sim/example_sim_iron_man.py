@@ -22,6 +22,7 @@ from newton._src.solvers.kamino._src.utils.control import AnimationJointReferenc
 from newton._src.solvers.kamino._src.utils.io.usd import USDImporter
 from newton._src.solvers.kamino._src.utils.sim import SimulationLogger, Simulator, ViewerKamino
 from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
+from newton._src.solvers.kamino.solver_kamino import ResetConfigKamino
 
 ###
 # Module configs
@@ -329,12 +330,15 @@ class Example:
             rate=1,
             loop=False,
             use_fd=True,
-            device=device,
         )
 
         # Extract initial pose of animation for reset
         self.actuator_q_init = wp.array(self.animation.data.q_j_ref.numpy()[0, :], device=device)
         self.actuator_dq_init = wp.array(self.animation.data.dq_j_ref.numpy()[0, :], device=device)
+        self.reset_config = ResetConfigKamino(
+            body_poses=ResetConfigKamino.FromActuatorQ(self.actuator_q_init),
+            body_velocities=ResetConfigKamino.FromActuatorU(self.actuator_dq_init),
+        )
 
         # Create a joint-space PID controller
         njaq = self.sim.model.size.sum_of_num_actuated_joint_dofs
@@ -344,7 +348,7 @@ class Example:
         K_i = 0.0 * np.ones(njaq, dtype=np.float32)  # 0.01 initially
         decimation = 1 * np.ones(self.sim.model.size.num_worlds, dtype=np.int32)
         self.controller = JointSpacePIDController(
-            model=self.sim.model, K_p=K_p, K_i=K_i, K_d=K_d, decimation=decimation, device=device
+            model=self.sim.model, K_p=K_p, K_i=K_i, K_d=K_d, decimation=decimation
         )
 
         # Define a callback function to reset the controller
@@ -463,7 +467,7 @@ class Example:
         if self.use_cuda_graph:
             msg.info("Running with CUDA graphs...")
             with wp.ScopedCapture(self.device) as reset_capture:
-                self.sim.reset(actuator_q=self.actuator_q_init, actuator_u=self.actuator_dq_init)
+                self.sim.reset(reset_config=self.reset_config)
             self.reset_graph = reset_capture.graph
             with wp.ScopedCapture(self.device) as step_capture:
                 self.sim.step()
@@ -486,7 +490,7 @@ class Example:
         if self.reset_graph:
             wp.capture_launch(self.reset_graph)
         else:
-            self.sim.reset(actuator_q=self.actuator_q_init, actuator_u=self.actuator_dq_init)
+            self.sim.reset(reset_config=self.reset_config)
         if not self.use_cuda_graph and self.logging:
             self.logger.reset()
             self.logger.log()
