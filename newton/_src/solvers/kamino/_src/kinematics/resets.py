@@ -3,6 +3,8 @@
 
 """Provides a set of operations to reset the state of a physics simulation."""
 
+from __future__ import annotations
+
 import warp as wp
 
 from ..core.bodies import transform_body_inertial_properties
@@ -28,6 +30,7 @@ __all__ = [
     "get_base_q_from_joint_q_and_body_q",
     "get_base_u_from_joint_u_and_body_u",
     "reset_body_net_wrenches",
+    "reset_body_velocities",
     "reset_body_wrenches",
     "reset_joint_constraint_reactions",
     "reset_joints_state_from_bodies_state",
@@ -58,39 +61,51 @@ wp.set_module_options({"enable_backward": False})
 def make_correct_joint_coords(dof_type: JointDoFType):
     CoordsType = dof_type.coords_storage_type
 
-    @wp.func
     def _correct_joint_coords(
-        coords: CoordsType,
-        coords_ref: wp.array[float32],
-    ) -> CoordsType:
+        coords,  # CoordsType,
+        coords_ref,  # wp.array[float32],
+    ):  # -> CoordsType
         if wp.static(
             dof_type == JointDoFType.CARTESIAN or dof_type == JointDoFType.FIXED or dof_type == JointDoFType.PRISMATIC
         ):
             pass  # No correction needed
+
         elif wp.static(dof_type == JointDoFType.CYLINDRICAL):  # Correct angle up to +/- 2 pi
             coords[1] = _correct_joint_angle(coords[1], coords_ref[1])
+
         elif wp.static(dof_type == JointDoFType.FREE):  # Correct quaternion up to sign
             quat = wp.vec4f(coords[3], coords[4], coords[5], coords[6])
             quat_ref = wp.vec4f(coords_ref[3], coords_ref[4], coords_ref[5], coords_ref[6])
             quat_corrected = _correct_joint_quaternion(quat, quat_ref)
             for i in range(4):
                 coords[3 + i] = quat_corrected[i]
+
         elif wp.static(dof_type == JointDoFType.GIMBAL):  # Correct angles up to +/- 2 pi
             coords[0] = _correct_joint_angle(coords[0], coords_ref[0])
             coords[1] = _correct_joint_angle(coords[1], coords_ref[1])
             coords[2] = _correct_joint_angle(coords[2], coords_ref[2])
+
         elif wp.static(dof_type == JointDoFType.REVOLUTE):  # Correct angle up to +/- 2 pi
             coords[0] = _correct_joint_angle(coords[0], coords_ref[0])
+
         elif wp.static(dof_type == JointDoFType.SPHERICAL):  # Correct quaternion up to sign
             quat_ref = wp.vec4f(coords_ref[3], coords_ref[4], coords_ref[5], coords_ref[6])
             coords = _correct_joint_quaternion(coords, quat_ref)
+
         elif wp.static(dof_type == JointDoFType.UNIVERSAL):  # Correct angles up to +/- 2 pi
             coords[0] = _correct_joint_angle(coords[0], coords_ref[0])
             coords[1] = _correct_joint_angle(coords[1], coords_ref[1])
 
         return coords
 
-    return _correct_joint_coords
+    # Set type annotations manually (else CoordsType fails to resolve)
+    _correct_joint_coords.__annotations__ = {
+        "coords": CoordsType,
+        "coords_ref": wp.array[float32],
+        "return": CoordsType,
+    }
+
+    return wp.func(_correct_joint_coords)
 
 
 def make_compute_and_write_joint_coords(dof_type: JointDoFType):
@@ -168,36 +183,44 @@ def _compute_and_write_joint_coords_and_vel(
             r_j, q_j, coords_offset, joint_q_ref, joint_q
         )
         wp.static(make_compute_and_write_joint_vel(JointDoFType.CARTESIAN))(q_j, u_j, dofs_offset, joint_u)
+
     elif dof_type == JointDoFType.CYLINDRICAL:
         wp.static(make_compute_and_write_joint_coords(JointDoFType.CYLINDRICAL))(
             r_j, q_j, coords_offset, joint_q_ref, joint_q
         )
         wp.static(make_compute_and_write_joint_vel(JointDoFType.CYLINDRICAL))(q_j, u_j, dofs_offset, joint_u)
+
     elif dof_type == JointDoFType.FIXED:
         pass  # 0 coords and dofs
+
     elif dof_type == JointDoFType.FREE:
         wp.static(make_compute_and_write_joint_coords(JointDoFType.FREE))(r_j, q_j, coords_offset, joint_q_ref, joint_q)
         wp.static(make_compute_and_write_joint_vel(JointDoFType.FREE))(q_j, u_j, dofs_offset, joint_u)
+
     elif dof_type == JointDoFType.GIMBAL:
         wp.static(make_compute_and_write_joint_coords(JointDoFType.GIMBAL))(
             r_j, q_j, coords_offset, joint_q_ref, joint_q
         )
         wp.static(make_compute_and_write_joint_vel(JointDoFType.GIMBAL))(q_j, u_j, dofs_offset, joint_u)
+
     elif dof_type == JointDoFType.PRISMATIC:
         wp.static(make_compute_and_write_joint_coords(JointDoFType.PRISMATIC))(
             r_j, q_j, coords_offset, joint_q_ref, joint_q
         )
         wp.static(make_compute_and_write_joint_vel(JointDoFType.PRISMATIC))(q_j, u_j, dofs_offset, joint_u)
+
     elif dof_type == JointDoFType.REVOLUTE:
         wp.static(make_compute_and_write_joint_coords(JointDoFType.REVOLUTE))(
             r_j, q_j, coords_offset, joint_q_ref, joint_q
         )
         wp.static(make_compute_and_write_joint_vel(JointDoFType.REVOLUTE))(q_j, u_j, dofs_offset, joint_u)
+
     elif dof_type == JointDoFType.SPHERICAL:
         wp.static(make_compute_and_write_joint_coords(JointDoFType.SPHERICAL))(
             r_j, q_j, coords_offset, joint_q_ref, joint_q
         )
         wp.static(make_compute_and_write_joint_vel(JointDoFType.SPHERICAL))(q_j, u_j, dofs_offset, joint_u)
+
     elif dof_type == JointDoFType.UNIVERSAL:
         wp.static(make_compute_and_write_joint_coords(JointDoFType.UNIVERSAL))(
             r_j, q_j, coords_offset, joint_q_ref, joint_q
@@ -254,7 +277,7 @@ def _get_base_u_from_joint_u_and_body_u(
     model_base_body_index: wp.array[int32],
     model_joint_dofs_offset: wp.array[int32],
     state_joint_u: wp.array[float32],
-    state_body_u: wp.array[transformf],
+    state_body_u: wp.array[vec6f],
     world_mask: wp.array[bool],
     # Outputs:
     base_u: wp.array[vec6f],
@@ -272,7 +295,7 @@ def _get_base_u_from_joint_u_and_body_u(
         dofs_offset = model_joint_dofs_offset[base_joint_id]
         num_dofs = model_joint_dofs_offset[base_joint_id + 1] - dofs_offset
         assert num_dofs == 6  # Note: only free joint as base joint supported right now
-        base_u[wid] = wp.vec6f(
+        base_u[wid] = vec6f(
             state_joint_u[dofs_offset],
             state_joint_u[dofs_offset + 1],
             state_joint_u[dofs_offset + 2],
@@ -332,7 +355,7 @@ def _reset_joints_state_from_bodies_state(
     jid = wp.tid()
 
     # Early return based on mask
-    wid = joint_world_id[wid]
+    wid = joint_world_id[jid]
     if not world_mask[wid]:
         return
 
@@ -372,6 +395,26 @@ def _reset_joints_state_from_bodies_state(
     # Set lambda to zero
     for i in range(num_cts):
         joint_lambda[cts_offset + i] = 0.0
+
+
+@wp.kernel
+def _reset_body_velocities(
+    # Inputs
+    body_world_id: wp.array[int32],
+    world_mask: wp.array[bool],
+    # Outputs
+    body_u: wp.array[vec6f],
+):
+    # Get thread id as body id
+    body_id = wp.tid()
+
+    # Early return based on mask
+    wid = body_world_id[body_id]
+    if not world_mask[wid]:
+        return
+
+    # Reset velocities to zero
+    body_u[body_id] = vec6f(0.0)
 
 
 @wp.kernel
@@ -459,8 +502,8 @@ def _eval_floating_base_relative_transform(
     joint_F_r_Fj: wp.array[vec3f],
     joint_X_Bj: wp.array[mat33f],
     joint_X_Fj: wp.array[mat33f],
-    base_q: wp.array[transformf] | None,
-    base_u: wp.array[vec6f] | None,
+    base_q: wp.array[transformf],  # None also supported
+    base_u: wp.array[vec6f],  # None also supported
     body_q: wp.array[transformf],
     body_u: wp.array[vec6f],
     world_mask: wp.array[bool],
@@ -557,11 +600,11 @@ def _apply_floating_base_transform(
 
     # Transform body pose
     T_rel = rel_transform[wid]
-    body_q_new = wp.transform_multiply(T_rel, body_q[wid])
-    body_q[wid] = body_q_new
+    body_q_new = wp.transform_multiply(T_rel, body_q[body_id])
+    body_q[body_id] = body_q_new
 
     # Transform body velocity
-    body_u_curr = body_u[wid]
+    body_u_curr = body_u[body_id]
     body_v_new = wp.transform_vector(T_rel, body_u_curr[:3])
     body_omega_new = wp.transform_vector(T_rel, body_u_curr[3:])
 
@@ -571,7 +614,7 @@ def _apply_floating_base_transform(
     body_pos_new = wp.transform_get_translation(body_q_new)
     body_v_new += u_rel[:3] + wp.cross(omega_rel, body_pos_new - new_base_pos[wid])
     body_omega_new += omega_rel
-    body_u[wid] = vec6f(*body_v_new, *body_omega_new)
+    body_u[body_id] = vec6f(*body_v_new, *body_omega_new)
 
 
 @wp.kernel
@@ -1517,7 +1560,7 @@ def set_body_q(
     wp.launch(
         _set_body_q,
         dim=model.size.sum_of_num_bodies,
-        inputs=[model.bodies.wid, body_q_in, body_q_out, world_mask],
+        inputs=[model.bodies.wid, body_q_in, world_mask, body_q_out],
         device=model.device,
     )
 
@@ -1630,6 +1673,27 @@ def reset_joints_state_from_bodies_state(
             state.dq_j,
             state.lambda_j,
         ],
+        device=model.device,
+    )
+
+
+def reset_body_velocities(
+    model: ModelKamino,
+    state: StateKamino,
+    world_mask: wp.array[bool],
+):
+    """
+    Reset body velocities in the state to zero.
+
+    Args:
+        model: Kamino model.
+        state: Kamino state.
+        world_mask: Per-world boolean mask, indicating in which worlds to perform the operation.
+    """
+    wp.launch(
+        _reset_body_velocities,
+        dim=model.size.sum_of_num_bodies,
+        inputs=[model.bodies.wid, world_mask, state.u_i],
         device=model.device,
     )
 

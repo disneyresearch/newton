@@ -51,6 +51,7 @@ from .kinematics.resets import (
     get_base_q_from_joint_q_and_body_q,
     get_base_u_from_joint_u_and_body_u,
     reset_body_net_wrenches,
+    reset_body_velocities,
     reset_body_wrenches,
     reset_joint_constraint_reactions,
     reset_joints_state_from_bodies_state,
@@ -428,11 +429,23 @@ class SolverKaminoImpl(SolverBase):
                 "reset_config.body_poses.joint_q",
                 self._model.size.sum_of_num_joint_coords,
             )
+        if isinstance(reset_config.body_poses, ResetConfigKamino.FromActuatorQ):
+            _check_length(
+                reset_config.body_poses.actuator_q,
+                "reset_config.body_poses.actuator_q",
+                self._model.size.sum_of_num_actuated_joint_coords,
+            )
         if isinstance(reset_config.body_velocities, ResetConfigKamino.FromJointU):
             _check_length(
                 reset_config.body_velocities.joint_u,
                 "reset_config.body_velocities.joint_u",
                 self._model.size.sum_of_num_joint_dofs,
+            )
+        if isinstance(reset_config.body_velocities, ResetConfigKamino.FromActuatorU):
+            _check_length(
+                reset_config.body_velocities.actuator_u,
+                "reset_config.body_velocities.actuator_u",
+                self._model.size.sum_of_num_actuated_joint_dofs,
             )
         if isinstance(reset_config.base_pose, ResetConfigKamino.FromJointQ):
             _check_length(
@@ -474,8 +487,15 @@ class SolverKaminoImpl(SolverBase):
             # Preserve velocities but not poses: transfer current joint_u to new poses
             joint_u = state.dq_j
 
-        # Extract target actuator_q and actuator_u
+        # Resolve target actuator_q and actuator_u
+        actuator_q = None
+        actuator_u = None
+        if isinstance(reset_config.body_poses, ResetConfigKamino.FromActuatorQ):
+            actuator_q = reset_config.body_poses.actuator_q
+        if isinstance(reset_config.body_velocities, ResetConfigKamino.FromActuatorU):
+            actuator_u = reset_config.body_velocities.actuator_u
         if joint_q is not None or joint_u is not None:
+            # Extract joint state into pre-allocated actuator state buffers
             extract_actuators_state_from_joints(
                 model=self._model,
                 world_mask=world_mask,
@@ -484,8 +504,8 @@ class SolverKaminoImpl(SolverBase):
                 actuator_q=self._actuators_q,
                 actuator_u=self._actuators_u,
             )
-        actuator_q = self._actuators_q if joint_q is not None else None
-        actuator_u = self._actuators_u if joint_u is not None else None
+            actuator_q = self._actuators_q if joint_q is not None else actuator_q
+            actuator_u = self._actuators_u if joint_u is not None else actuator_u
 
         # Resolve target base_q
         base_q = None
@@ -568,6 +588,7 @@ class SolverKaminoImpl(SolverBase):
                 actuators_u=actuator_u,
                 base_u=base_u if actuator_u is not None else None,
                 bodies_u=state.u_i if actuator_u is not None else None,
+                world_mask=world_mask,
             )
         elif isinstance(reset_config.body_poses, ResetConfigKamino.ToDefault):
             set_body_q(
@@ -587,7 +608,7 @@ class SolverKaminoImpl(SolverBase):
                 world_mask=world_mask,
             )
         elif isinstance(reset_config.body_velocities, ResetConfigKamino.ToDefault):
-            state.u_i.zero_()
+            reset_body_velocities(self._model, state, world_mask)
 
         # Base pose and velocity: transform body poses and velocities if not already passed to FK
         if (base_q is not None and actuator_q is None) or (base_u is not None and actuator_u is None):

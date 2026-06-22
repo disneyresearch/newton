@@ -87,6 +87,24 @@ class ResetConfigKamino:
         """Optional joint velocities array. If not provided, velocities in the state container are used."""
 
     @dataclass(frozen=True)
+    class FromActuatorQ:
+        """
+        Reset option, to set body poses from actuator coordinates, using position-level Forward Kinematics.
+        """
+
+        actuator_q: wp.array[wp.float32]
+        """Actuator coordinates array."""
+
+    @dataclass(frozen=True)
+    class FromActuatorU:
+        """
+        Reset option, to set body velocities from actuator velocities, using velocity-level Forward Kinematics.
+        """
+
+        actuator_u: wp.array[wp.float32]
+        """Actuator velocities array."""
+
+    @dataclass(frozen=True)
     class FromBaseQ:
         """Reset option, to set a new pose for the base body, and transform all bodies accordingly."""
 
@@ -100,16 +118,18 @@ class ResetConfigKamino:
         base_u: wp.array[wp.spatial_vectorf]
         """Per-world base body velocity array."""
 
-    body_poses: ToDefault | Preserve | FromJointQ = ToDefault()
+    body_poses: ToDefault | Preserve | FromJointQ | FromActuatorQ = ToDefault()
     """
     Reset option for body poses:
     - ToDefault: reset poses to their initial values.
     - Preserve: preserve poses in the state container, assuming they are consistent.
     - FromJointQ: extract actuator coordinates from joint coordinates, and compute consistent
       body poses with a position-level forward kinematics solve.
+    - FromActuatorQ: compute consistent body poses for the prescribed actuator coordinates with
+      a position-level forward kinematics solve.
     """
 
-    body_velocities: ToDefault | Preserve | FromJointU = ToDefault()
+    body_velocities: ToDefault | Preserve | FromJointU | FromActuatorU = ToDefault()
     """
     Reset option for body velocities:
     - ToDefault: reset velocities to zero.
@@ -118,6 +138,8 @@ class ResetConfigKamino:
       in the state container, to the extent possible, to the new body poses.
     - FromJointU: extract actuator velocities from joint velocities, and compute consistent body
       velocities with a velocity-level forward kinematics solve.
+    - FromActuatorU: compute consistent body velocities for the prescribed actuator velocities with
+      a velocity-level forward kinematics solve.
     """
 
     base_pose: ToDefault | Preserve | FromJointQ | FromBaseQ = ToDefault()
@@ -651,7 +673,7 @@ class SolverKamino(SolverBase):
         # Execute the reset operation of the Kamino solver,
         # to write the reset state to `state_kamino`.
         self._solver_kamino.reset(
-            state_out=state_kamino,
+            state=state_kamino,
             world_mask=world_mask,
             reset_config=reset_config,
         )
