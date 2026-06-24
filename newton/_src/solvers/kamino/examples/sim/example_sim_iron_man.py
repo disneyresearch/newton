@@ -22,7 +22,7 @@ from newton._src.solvers.kamino._src.utils.control import AnimationJointReferenc
 from newton._src.solvers.kamino._src.utils.io.usd import USDImporter
 from newton._src.solvers.kamino._src.utils.sim import SimulationLogger, Simulator, ViewerKamino
 from newton._src.solvers.kamino.examples import get_examples_output_path, run_headless
-from newton._src.solvers.kamino.solver_kamino import ResetConfigKamino
+from newton._src.solvers.kamino.solver_kamino import SolverKamino
 
 ###
 # Module configs
@@ -335,9 +335,9 @@ class Example:
         # Extract initial pose of animation for reset
         self.actuator_q_init = wp.array(self.animation.data.q_j_ref.numpy()[0, :], device=device)
         self.actuator_dq_init = wp.array(self.animation.data.dq_j_ref.numpy()[0, :], device=device)
-        self.reset_config = ResetConfigKamino(
-            body_poses=ResetConfigKamino.FromActuatorQ(self.actuator_q_init),
-            body_velocities=ResetConfigKamino.FromActuatorU(self.actuator_dq_init),
+        self.reset_config = SolverKamino.ResetConfig(
+            body_poses=SolverKamino.ResetConfig.FromActuatorQ(self.actuator_q_init),
+            body_velocities=SolverKamino.ResetConfig.FromActuatorU(self.actuator_dq_init),
         )
 
         # Create a joint-space PID controller
