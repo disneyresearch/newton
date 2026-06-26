@@ -580,7 +580,7 @@ def _eval_floating_base_relative_transform(
     body_q: wp.array[transformf],
     body_u: wp.array[vec6f],
     world_mask: wp.array[bool],
-    relative_base_u: wp.bool,
+    relative_base_u: bool,
     # Outputs:
     rel_transform: wp.array[transformf],
     rel_velocity: wp.array[vec6f],
@@ -606,8 +606,8 @@ def _eval_floating_base_relative_transform(
         r_F = joint_F_r_Fj[base_joint_id]
         X_B = joint_X_Bj[base_joint_id]
         X_F = joint_X_Fj[base_joint_id]
-        T_B = wp.transformf(r_B, wp.quat_from_matrix(X_B))
-        T_F = wp.transformf(r_F, wp.quat_from_matrix(X_F))
+        T_B = transformf(r_B, wp.quat_from_matrix(X_B))
+        T_F = transformf(r_F, wp.quat_from_matrix(X_F))
         T_F_inv = wp.transform_inverse(T_F)
         base_body_pose = wp.transform_multiply(wp.transform_multiply(T_B, base_q[wid]), T_F_inv)
     else:  # Directly interpret base_q as the new base body pose if no base joint

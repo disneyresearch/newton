@@ -374,31 +374,31 @@ class SolverKamino(SolverBase):
         Example
         -------
 
-        .. code-block:: python
+            .. code-block:: python
 
-            # Reset all worlds to the initial state
-            reset_config = newton.solvers.SolverKamino.ResetConfig.to_default()
-            solver.reset(state=state, reset_config=reset_config)
+                # Reset all worlds to the initial state
+                reset_config = newton.solvers.SolverKamino.ResetConfig.to_default()
+                solver.reset(state=state, config=reset_config)
 
-            # Preserve the current body/joint state, while resetting time, forces/torques and solver internals
-            reset_config = newton.solvers.SolverKamino.ResetConfig.preserve()
-            solver.reset(state=state, reset_config=reset_config)
+                # Preserve the current body/joint state, while resetting time, forces/torques and solver internals
+                reset_config = newton.solvers.SolverKamino.ResetConfig.preserve()
+                solver.reset(state=state, config=reset_config)
 
-            # Set a custom pose from joint state with FK
-            wp.copy(state.joint_q, custom_joint_coords)
-            wp.copy(state.joint_qd, custom_joint_velocities)
-            reset_config = newton.solvers.SolverKamino.ResetConfig.from_joints()
-            solver.reset(state=state, reset_config=reset_config)
+                # Set a custom pose from joint state with FK
+                wp.copy(state.joint_q, custom_joint_coords)
+                wp.copy(state.joint_qd, custom_joint_velocities)
+                reset_config = newton.solvers.SolverKamino.ResetConfig.from_joints()
+                solver.reset(state=state, config=reset_config)
 
-            # Advanced reset with custom configuration
-            # E.g. here, set custom actuator coords and base pose, and reset velocities to default (=zero)
-            reset_config = newton.solvers.SolverKamino.ResetConfig(
-                body_poses=newton.solvers.SolverKamino.ResetConfig.FromActuatorQ(new_actuator_coords),
-                body_velocities=newton.solvers.SolverKamino.ResetConfig.ToDefault(),
-                base_pose=newton.solvers.SolverKamino.ResetConfig.FromBaseQ(new_base_pose),
-                base_velocity=newton.solvers.SolverKamino.ResetConfig.ToDefault(),
-            )
-            solver.reset(state=state, reset_config=reset_config)
+                # Advanced reset with custom configuration
+                # E.g. here, set custom actuator coords and base pose, and reset velocities to default (=zero)
+                reset_config = newton.solvers.SolverKamino.ResetConfig(
+                    body_poses=newton.solvers.SolverKamino.ResetConfig.FromActuatorQ(new_actuator_coords),
+                    body_velocities=newton.solvers.SolverKamino.ResetConfig.ToDefault(),
+                    base_pose=newton.solvers.SolverKamino.ResetConfig.FromBaseQ(new_base_pose),
+                    base_velocity=newton.solvers.SolverKamino.ResetConfig.ToDefault(),
+                )
+                solver.reset(state=state, config=reset_config)
         """
 
         @dataclass(frozen=True)
@@ -478,6 +478,7 @@ class SolverKamino(SolverBase):
         body_poses: ToDefault | Preserve | FromJointQ | FromActuatorQ = ToDefault()
         """
         Reset option for body poses:
+
         - ToDefault: reset poses to their initial values.
         - Preserve: preserve poses in the state container, assuming they are consistent.
         - FromJointQ: extract actuator coordinates from joint coordinates, and compute consistent
@@ -489,6 +490,7 @@ class SolverKamino(SolverBase):
         body_velocities: ToDefault | Preserve | FromJointU | FromActuatorU = ToDefault()
         """
         Reset option for body velocities:
+
         - ToDefault: reset velocities to zero.
         - Preserve: if body poses are preserved, preserve velocities in the state container, assuming
           they are consistent. Otherwise, behaves like FromJointU, transferring current joint velocities
@@ -502,12 +504,14 @@ class SolverKamino(SolverBase):
         base_pose: ToDefault | Preserve | FromJointQ | FromBaseQ = ToDefault()
         """
         Reset option for the floating base pose:
+
         - ToDefault: reset the base pose to its initial value.
         - Preserve: preserve the current base pose, as read from current joint coordinates (if a base joint
           was set) or body poses (otherwise).
         - FromJointQ: read the base pose from joint coordinates, assuming a base joint was set. Behaves
           like ToDefault otherwise (as a fallback).
         - FromBaseQ: use the provided base pose.
+
         Body poses and velocities are transformed (if needed) to match the prescribed base pose, while
         preserving relative poses and velocities.
         """
@@ -515,12 +519,14 @@ class SolverKamino(SolverBase):
         base_velocity: ToDefault | Preserve | FromJointU | FromBaseU = ToDefault()
         """
         Reset option for the floating base velocity:
+
         - ToDefault: reset the base velocity to zero.
         - Preserve: preserve the current base velocity, as read from current joint velocities (if a base joint
           was set) or body velocities (otherwise), up to transformation due to the new base pose if applicable.
         - FromJointU: read the base velocity from joint velocities, assuming a base joint was set. Behaves
           like ToDefault otherwise (as a fallback).
         - FromBaseU: use the provided base velocity.
+
         Body velocities are updated to match the prescribed base velocity, while preserving relative velocities.
         """
 
@@ -649,7 +655,7 @@ class SolverKamino(SolverBase):
         world_mask: wp.array | None = None,
         flags: StateFlags | int | None = None,
         *,
-        reset_config: SolverKamino.ResetConfig | None = None,
+        config: SolverKamino.ResetConfig | None = None,
     ):
         """
         Reset the Kamino solver state.
@@ -672,8 +678,8 @@ class SolverKamino(SolverBase):
                 state attributes are reset.
                 Note: currently, this is implementing simply by caching attributes that
                 should not be reset, and restoring them after the Kamino-internal reset.
-                For complex/partial resets, it is recommended to use reset_config instead.
-            reset_config: Optional reset configuration, controlling the reset behavior
+                For complex/partial resets, it is recommended to use config instead.
+            config: Optional reset configuration, controlling the reset behavior
                 for body poses/velocities as well as floating base pose/velocity.
                 If not provided, all components are reset to default (initial) values.
         """
@@ -682,7 +688,7 @@ class SolverKamino(SolverBase):
 
         # Process None arguments
         state_flags = int(StateFlags.ALL if flags is None else flags)
-        reset_config = SolverKamino.ResetConfig.to_default() if reset_config is None else reset_config
+        config = SolverKamino.ResetConfig.to_default() if config is None else config
 
         # Convert/alias the input state as a StateKamino object
         state_kamino = self._kamino.StateKamino.from_newton(
@@ -692,8 +698,8 @@ class SolverKamino(SolverBase):
         # Convert body poses from origin to CoM if needed
         has_callbacks = self._solver_kamino._pre_reset_cb is not None or self._solver_kamino._post_reset_cb is not None
         need_CoM_conversion = (
-            not isinstance(reset_config.body_poses, SolverKamino.ResetConfig.Preserve)
-            or not isinstance(reset_config.base_pose, SolverKamino.ResetConfig.Preserve)
+            not isinstance(config.body_poses, SolverKamino.ResetConfig.Preserve)
+            or not isinstance(config.base_pose, SolverKamino.ResetConfig.Preserve)
             or has_callbacks
         )
         if need_CoM_conversion:
@@ -724,7 +730,7 @@ class SolverKamino(SolverBase):
         self._solver_kamino.reset(
             state=state_kamino,
             world_mask=world_mask,
-            reset_config=reset_config,
+            config=config,
         )
 
         # Restore fields excluded from the reset op

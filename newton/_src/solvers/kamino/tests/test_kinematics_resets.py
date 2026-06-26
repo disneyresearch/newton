@@ -221,7 +221,7 @@ def validate_base_velocity_reset(
 def run_set_floating_base_check(
     model: ModelKamino,
     base_q: wp.array[transformf] | None,
-    base_u: wp.array[transformf] | None,
+    base_u: wp.array[vec6f] | None,
     world_mask: wp.array[bool],
     data_prev: DataKamino,
 ):

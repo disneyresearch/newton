@@ -467,7 +467,7 @@ class Example:
         if self.use_cuda_graph:
             msg.info("Running with CUDA graphs...")
             with wp.ScopedCapture(self.device) as reset_capture:
-                self.sim.reset(reset_config=self.reset_config)
+                self.sim.reset(config=self.reset_config)
             self.reset_graph = reset_capture.graph
             with wp.ScopedCapture(self.device) as step_capture:
                 self.sim.step()
@@ -490,7 +490,7 @@ class Example:
         if self.reset_graph:
             wp.capture_launch(self.reset_graph)
         else:
-            self.sim.reset(reset_config=self.reset_config)
+            self.sim.reset(config=self.reset_config)
         if not self.use_cuda_graph and self.logging:
             self.logger.reset()
             self.logger.log()
