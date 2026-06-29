@@ -277,7 +277,7 @@ def run_set_floating_base_check(
 
 
 def setup_test_fourbar_model(
-    base_joint: bool, num_worlds: int, rng: np.random._generator.Generator, device: wp.DeviceLike
+    base_joint: bool, num_worlds: int, rng: np.random.Generator, device: wp.DeviceLike
 ) -> ModelKamino:
     """Helper setting up a floating-base actuated four-bar model, with a base joint or a base body."""
     build_fn = functools.partial(
@@ -302,14 +302,14 @@ def setup_test_fourbar_model(
     return model
 
 
-def sample_base_state_wp(model: ModelKamino, rng: np.random._generator.Generator):
+def sample_base_state_wp(model: ModelKamino, rng: np.random.Generator):
     base_q_np, base_u_np = sample_base_state(model.size.num_worlds, rng)
     base_q = wp.from_numpy(base_q_np[0], dtype=transformf, device=model.device)
     base_u = wp.from_numpy(base_u_np[0], dtype=vec6f, device=model.device)
     return base_q, base_u
 
 
-def sample_actuator_state_wp(model: ModelKamino, rng: np.random._generator.Generator):
+def sample_actuator_state_wp(model: ModelKamino, rng: np.random.Generator):
     actuator_q_np = sample_actuator_coords(model, rng)[0]
     actuator_u_np = sample_actuator_velocities(model, rng)[0]
     actuator_q = wp.from_numpy(actuator_q_np, dtype=float32, device=model.device)
@@ -320,7 +320,7 @@ def sample_actuator_state_wp(model: ModelKamino, rng: np.random._generator.Gener
 def set_model_to_random_pose(
     test_case: unittest.TestCase,
     model: ModelKamino,
-    rng: np.random._generator.Generator,
+    rng: np.random.Generator,
 ):
     """
     Helper sampling a random valid pose & velocity for a model, setting the model

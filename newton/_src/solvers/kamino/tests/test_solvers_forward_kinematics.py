@@ -277,7 +277,7 @@ def compute_constraint_residual_mask(model: ModelKamino):
 def simulate_random_poses(
     model: ModelKamino,
     num_poses: int,
-    rng: np.random._generator.Generator,
+    rng: np.random.Generator,
     max_pos: float = 0.1,
     max_angle: float = np.radians(20.0),
     max_quat: float = 0.5,

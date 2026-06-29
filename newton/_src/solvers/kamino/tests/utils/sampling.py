@@ -27,7 +27,7 @@ __all__ = [
 
 def sample_world_mask(
     num_worlds: int,
-    rng: np.random._generator.Generator,
+    rng: np.random.Generator,
     num_samples: int = 1,
 ) -> np.ndarray:
     """
@@ -57,7 +57,7 @@ def sample_world_mask(
 
 def sample_base_state(
     num_worlds: int,
-    rng: np.random._generator.Generator,
+    rng: np.random.Generator,
     num_samples: int = 1,
     max_pos: float = 1.0,
     max_quat: float = 1.0,
@@ -99,7 +99,7 @@ def sample_base_state(
 
 def sample_actuator_coords(
     model: ModelKamino,
-    rng: np.random._generator.Generator,
+    rng: np.random.Generator,
     num_samples: int = 1,
     max_pos: float = 0.1,
     max_angle: float = np.radians(20.0),
@@ -140,7 +140,7 @@ def sample_actuator_coords(
 
 def sample_actuator_velocities(
     model: ModelKamino,
-    rng: np.random._generator.Generator,
+    rng: np.random.Generator,
     num_samples: int = 1,
     max_lin_vel: float = 0.5,
     max_ang_vel: float = np.radians(90.0),
@@ -171,7 +171,7 @@ def sample_actuator_velocities(
 
 def sample_body_poses(
     num_bodies: int,
-    rng: np.random._generator.Generator,
+    rng: np.random.Generator,
     num_samples: int = 1,
     max_pos: float = 0.1,
     max_quat: float = 1.0,
