@@ -5,6 +5,8 @@
 # Box on Plane Example - Multi-Solver Comparison
 ###########################################################################
 
+from __future__ import annotations
+
 import dataclasses
 import os
 
@@ -65,7 +67,7 @@ class SolverSetup:
     contacts: newton.Contacts | None = None
 
     # Time
-    time: wp.array | None = None
+    time: wp.array[wp.float32] | None = None
 
     # metrics: SolutionMetricsNewton | None = None
     # logger: SolutionMetricsLogger | None = None

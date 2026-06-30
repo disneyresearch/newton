@@ -1103,7 +1103,7 @@ class TestModelConversions(unittest.TestCase):
         state_3: State = StateKamino.to_newton(model_0, state_2)
         self.assertIsInstance(state_3.body_q, wp.array)
         self.assertEqual(state_3.body_q.size, model_0.body_count)
-        # NOTE: Check ptr due to conversion from vec6f
+        # NOTE: Check ptr due to conversion from wp.spatial_vectorf
         self.assertIs(state_3.body_qd.ptr, state_2.u_i.ptr)
         self.assertIs(state_3.body_f.ptr, state_2.w_i_e.ptr)
         self.assertIs(state_3.body_f_total.ptr, state_2.w_i.ptr)
