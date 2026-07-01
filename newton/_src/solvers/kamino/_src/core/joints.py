@@ -114,10 +114,13 @@ class JointActuationType(IntEnum):
         Converts a `JointActuationType` to the corresponding `JointTargetMode`.
 
         Args:
-            type: The joint actuation type to convert.
+            act_type: The joint actuation type to convert.
 
         Returns:
-            The corresponding Newton joint target mode, or None if not applicable.
+            The corresponding Newton joint target mode.
+
+        Raises:
+            ValueError: if the joint actuation type is not supported.
         """
         _MAP_TO_NEWTON: dict[JointActuationType, JointTargetMode | None] = {
             JointActuationType.PASSIVE: JointTargetMode.NONE,
@@ -140,10 +143,13 @@ class JointActuationType(IntEnum):
         Converts a `JointTargetMode` to the corresponding `JointActuationType`.
 
         Args:
-            mode: The Newton joint target mode to convert.
+            target_mode: The Newton joint target mode to convert.
 
         Returns:
-            The corresponding joint actuation type, or None if not applicable.
+            The corresponding joint actuation type.
+
+        Raises:
+            ValueError: if the Newton joint target mode is not supported.
         """
         _MAP_FROM_NEWTON: dict[JointTargetMode, JointActuationType] = {
             JointTargetMode.NONE: JointActuationType.PASSIVE,
@@ -677,7 +683,7 @@ class JointDoFType(IntEnum):
             raise ValueError(f"Unknown joint DoF type: {self.value}")
 
     @staticmethod
-    def to_newton(dof_type: JointDoFType) -> JointType | None:
+    def to_newton(dof_type: JointDoFType) -> JointType:
         """
         Converts a `JointDoFType` to the corresponding `JointType`.
 
@@ -685,7 +691,10 @@ class JointDoFType(IntEnum):
             dof_type: The joint DoF type to convert.
 
         Returns:
-            The corresponding Newton joint type, or None if unsupported.
+            The corresponding Newton joint type.
+
+        Raises:
+            ValueError: if the joint dof type is not supported.
         """
         _MAP_TO_NEWTON: dict[JointDoFType, JointType] = {
             # All trivially supported DoF types map directly
@@ -720,9 +729,17 @@ class JointDoFType(IntEnum):
 
         Args:
             type: The Newton joint type to convert.
+            q_count: The Newton coordinates count for this joint.
+            qd_count: The Newton dofs count for this joint.
+            dof_dim: The Newton dof dimension (linear/angular dof counts) for this joint.
+            limit_lower: The lower position limits from Newton for this joint (in dof space).
+            limit_upper: The upper position limits from Newton for this joint (in dof space).
 
         Returns:
             The corresponding joint DoF type.
+
+        Raises:
+            ValueError: if the Newton joint type is not supported.
         """
         # First try directly mapping the trivially supported types
         _MAP_TO_KAMINO: dict[JointType, JointDoFType | None] = {
@@ -830,7 +847,12 @@ class JointDoFType(IntEnum):
             This is the warp-compatible equivalent to `from_newton()`.
 
         Args:
-            type: The Newton joint type to convert, see `JointType`.
+            joint_type: The Newton joint type to convert, see `JointType`.
+            q_count: The Newton coordinates count for this joint.
+            qd_count: The Newton dofs count for this joint.
+            dof_dim: The Newton dof dimension (linear/angular dof counts) for this joint.
+            limit_lower: The lower position limits from Newton for this joint (in dof space).
+            limit_upper: The upper position limits from Newton for this joint (in dof space).
 
         Returns:
             The corresponding joint DoF type, or -1 if the joint type is not
@@ -2121,6 +2143,9 @@ class JointsData:
     ``m_j := a_j + dt * (b_j + k_d_j) + dt^2 * k_p_j``,
     where dt is the simulation time step.
 
+    A non-zero minimum mass is enforced to avoid a
+    division-by-zero failure.
+
     Shape of ``(sum_of_num_dynamic_joint_cts,)``.
     """
 
@@ -2133,8 +2158,8 @@ class JointsData:
     where ``m_j := a_j + dt * (b_j + k_d_j) + dt^2 * k_p_j``,
     and dt is the simulation time step.
 
-    Note that all ``inv_m_j>0``, otherwise the DoF would not be
-    part of the dynamic constraints.
+    Note that all ``inv_m_j>0`` due to a minimum non-zero mass
+    being enforced.
 
     Shape of ``(sum_of_num_dynamic_joint_cts,)``.
     """
@@ -2147,7 +2172,7 @@ class JointsData:
     ```
     m_j * dq_j^{+} = a_j * dq_j^{-} + dt * h_j
     ```
-    and is contributes to the dynamice of the system through the constraint equation:
+    and is contributes to the dynamics of the system through the constraint equation:
     ```
     dq_j^{+} = J_q_j * u^{+}
     ```
@@ -2166,8 +2191,8 @@ class JointsData:
     ```
     and thus the velocity bias term of the joint-space dynamics of each joint `j` is computed as:
     ```
-    tau_j := dt * ( tau_j_ff + k_p_j * (q_j_ref - q_j^{-} ) + k_d_j * dq_j_ref )
-    h_j := a_j * dq_j^{-} + dt * tau_j
+    tau_j_tot := dt * ( tau_j + tau_j_ff + k_p_j * (q_j_ref - q_j^{-} ) + k_d_j * dq_j_ref )
+    h_j := a_j * dq_j^{-} + dt * tau_j_tot
     dq_b_j := inv_m_j * h_j
     ```
     where dt is the simulation time step.

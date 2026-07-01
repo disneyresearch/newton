@@ -522,7 +522,7 @@ class ModelKamino:
 
         Args:
             unilateral_cts: Whether to include unilateral constraints (limits and contacts) in the model data.
-                Defaults to ``True``.
+                Defaults to ``False``.
             joint_wrenches: Whether to include joint wrenches in the model data. Defaults to ``False``.
             requires_grad: Whether the model data should require gradients. Defaults to ``False``.
             device: The device to create the model data on. If not specified, the model's device is used.
@@ -692,8 +692,10 @@ class ModelKamino:
         Finalizes the :class:`ModelKamino` from an existing instance of :class:`newton.Model`.
 
         Args:
-            model:
-                The source :class:`newton.Model` instance to be converted.
+            model: The source :class:`newton.Model` instance to be converted.
+
+        Returns:
+            Kamino model converted from the input Newton model.
         """
 
         # Ensure the base model is valid
@@ -750,7 +752,11 @@ class ModelKamino:
             model_bodies = convert_rigid_bodies(model, model_size, model_info)
 
             # Joints
-            model_joints = convert_joints(model, model_size, model_info)
+            model_joints = convert_joints(
+                model,
+                model_size,
+                model_info,
+            )
 
             # Geometries
             model_geoms = convert_geometries(
