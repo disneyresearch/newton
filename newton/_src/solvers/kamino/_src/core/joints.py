@@ -1737,6 +1737,8 @@ class JointsModel:
     A -1 entry is interpreted as equal to the corresponding entry in `act_type`.
     If not set, considered to match `act_type` for all joints.
     Shape of ``(num_joints,)``.
+
+    Actuating more joints in FK can be used, e.g., to make the FK problem well-posed for under-actuated systems.
     """
 
     bid_B: wp.array[wp.int32] | None = None

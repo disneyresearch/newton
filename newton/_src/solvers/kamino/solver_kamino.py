@@ -951,6 +951,7 @@ class SolverKamino(SolverBase):
             builder: The model builder to register the custom attributes to.
             fk_actuation_types: Optional dictionary of {joint_index: new_actuation_type} custom actuation
                 types, that the FK solver should use during reset() operations.
+                This can be used e.g. for systems with under-actuated DoFs, to make the FK problem well-posed.
                 Note: only joints that the FK solver should consider to have a different actuation type
                 need to be listed; if unspecified, the joint actuation type from the model is used.
         """

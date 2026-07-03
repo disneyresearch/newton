@@ -245,8 +245,8 @@ def _get_base_q_from_joint_q_and_body_q(
     # Otherwise read base_q from body_q if a base body was set for this world
     else:
         base_body_id = model_base_body_index[wid]
-        assert base_body_id >= 0
-        base_q[wid] = state_body_q[base_body_id]
+        if base_body_id >= 0:
+            base_q[wid] = state_body_q[base_body_id]
 
 
 @wp.kernel
@@ -285,8 +285,8 @@ def _get_base_u_from_joint_u_and_body_u(
     # Otherwise read base_u from body_u if a base body was set for this world
     else:
         base_body_id = model_base_body_index[wid]
-        assert base_body_id >= 0
-        base_u[wid] = state_body_u[base_body_id]
+        if base_body_id >= 0:
+            base_u[wid] = state_body_u[base_body_id]
 
 
 @wp.kernel
@@ -467,6 +467,8 @@ def _eval_floating_base_relative_transform(
     # Determine new pose of the base body (= follower of the base joint if there is a base joint)
     base_joint_id = model_base_joint_index[wid]
     base_body_id = model_base_body_index[wid]
+    if base_body_id < 0:  # No floating base prescribed
+        return
     base_body_curr_pose = body_q[base_body_id]
     if not base_q:  # No prescribed base_q: take new base body pose as its current pose
         base_body_pose = base_body_curr_pose
@@ -481,7 +483,7 @@ def _eval_floating_base_relative_transform(
         T_F = wp.transformf(r_F, wp.quat_from_matrix(X_F))
         T_F_inv = wp.transform_inverse(T_F)
         base_body_pose = wp.transform_multiply(wp.transform_multiply(T_B, base_q[wid]), T_F_inv)
-    else:  # Directly interpret base_q as the new base body pose if no base joint
+    else:  # Directly interpret base_q as the new base body pose if base body but not base joint
         base_body_pose = base_q[wid]
     new_base_pos[wid] = wp.transform_get_translation(base_body_pose)
 
@@ -532,6 +534,7 @@ def _eval_floating_base_relative_transform(
 @wp.kernel
 def _apply_floating_base_transform(
     # Inputs:
+    model_base_body_index: wp.array[wp.int32],
     body_world_id: wp.array[wp.int32],
     rel_transform: wp.array[wp.transformf],
     rel_velocity: wp.array[wp.spatial_vectorf],
@@ -544,9 +547,9 @@ def _apply_floating_base_transform(
     # Get thread id as body id
     body_id = wp.tid()
 
-    # Early return based on mask
+    # Early return based on mask or absence of floating base
     wid = body_world_id[body_id]
-    if not world_mask[wid]:
+    if not world_mask[wid] or model_base_body_index[wid] < 0:
         return
 
     # Transform body pose
@@ -746,6 +749,7 @@ def set_floating_base(
         _apply_floating_base_transform,
         dim=model.size.sum_of_num_bodies,
         inputs=[
+            model.info.base_body_index,
             model.bodies.wid,
             rel_transform,
             rel_velocity,
