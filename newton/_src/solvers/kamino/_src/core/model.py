@@ -687,7 +687,7 @@ class ModelKamino:
         return control
 
     @staticmethod
-    def from_newton(model: Model, overwrite_source_model: bool = True) -> ModelKamino:
+    def from_newton(model: Model) -> ModelKamino:
         """
         Finalizes the :class:`ModelKamino` from an existing instance of :class:`newton.Model`.
 
