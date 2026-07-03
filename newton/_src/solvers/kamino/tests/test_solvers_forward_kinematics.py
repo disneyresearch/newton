@@ -33,6 +33,7 @@ from newton._src.solvers.kamino.tests.utils.sampling import (
     sample_base_state,
     sample_body_poses,
 )
+from newton.tests.utils.basics import build_cartpole
 
 ###
 # Module configs
@@ -547,6 +548,60 @@ class FourBarTieRodRandomPosesCheckForwardKinematics(unittest.TestCase):
 
         # Simulate random poses, using regularization to handle tie rod (sparse solver)
         success = simulate_function(add_axis_joints=False, use_regularization=True, tolerance=1e-5, use_sparsity=True)
+        self.assertTrue(success)
+
+
+class CarpoleRandomPosesCheckForwardKinematics(unittest.TestCase):
+    def setUp(self):
+        if not test_context.setup_done:
+            setup_tests(clear_cache=False)
+        self.default_device = wp.get_device(test_context.device)
+        self.has_cuda = self.default_device.is_cuda
+        self.verbose = test_context.verbose
+
+    def tearDown(self):
+        self.default_device = None
+
+    def test_cartpole_FK_random_poses(self):
+        # Initialize RNG
+        test_name = "Cartpole FK random poses check"
+        seed = int(hashlib.sha256(test_name.encode("utf8")).hexdigest(), 16)
+        rng = np.random.default_rng(seed)
+
+        # Get builder for the cartpole model
+        robot_builder = newton.ModelBuilder(up_axis=newton.Axis.Z)
+        fk_actuation_types = {1: JointActuationType.FORCE}  # Actuate the revolute joint for FK
+        newton.solvers.SolverKamino.register_custom_attributes(robot_builder, fk_actuation_types=fk_actuation_types)
+        build_cartpole(builder=robot_builder, ground=False)
+
+        # Finalize model and convert to ModelKamino
+        builder = newton.ModelBuilder(up_axis=newton.Axis.Z)
+        num_worlds = 10
+        for _ in range(num_worlds):
+            builder.add_world(robot_builder)
+        model_newton = builder.finalize(skip_validation_joints=True)
+        model = ModelKamino.from_newton(model_newton)
+
+        # Generate helper function to simulate random poses
+        num_poses = 30
+        simulate_function = partial(
+            simulate_random_poses,
+            model,
+            num_poses,
+            rng,
+            use_graph=self.has_cuda,
+            verbose=self.verbose,
+            reset_state=True,
+            use_incremental_solve=True,
+            tolerance=1e-6,
+        )
+
+        # Simulate random poses with dense solver
+        success = simulate_function(use_sparsity=False)
+        self.assertTrue(success)
+
+        # Simulate random poses with sparse solver
+        success = simulate_function(use_sparsity=True, preconditioner="jacobi_block_diagonal")
         self.assertTrue(success)
 
 
