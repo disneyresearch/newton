@@ -189,11 +189,17 @@ class ForwardKinematicsSolver:
         classes = compute_fk_equivalence_classes(self.model)
         num_classes = len(classes)
 
+        # Resolve custom actuation types
+        joints_act_type_prev = self.model.joints.act_type.numpy().copy()
+        if self.model.joints.fk_act_type is not None:
+            joints_fk_act_type = self.model.joints.fk_act_type.numpy()
+            overwrite_mask = joints_fk_act_type != -1
+            joints_act_type_prev[overwrite_mask] = joints_fk_act_type[overwrite_mask]
+
         # Create a copy of the model's joints with added joints as needed:
         # - actuated free joints to reset the base position/orientation
         # - axis joints to factor out superfluous DoFs at tie rods
         joints_dof_type_prev = self.model.joints.dof_type.numpy().copy()
-        joints_act_type_prev = self.model.joints.act_type.numpy().copy()
         joints_bid_B_prev = self.model.joints.bid_B.numpy().copy()
         joints_bid_F_prev = self.model.joints.bid_F.numpy().copy()
         joints_B_r_Bj_prev = self.model.joints.B_r_Bj.numpy().copy()
