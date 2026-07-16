@@ -71,7 +71,7 @@ class BlockSparseLinearOperators(Generic[ScalarType, IndexType]):
     """
     The operator function for performing sparse matrix-vector products `y = A @ x`.
     Signature: ``Ax_op(
-                     A: BlockSparseLinearMatrices[ScalarType, IndexType, Any],
+                     A: BlockSparseMatrices[ScalarType, IndexType, Any],
                      x: wp.array[ScalarType],
                      y: wp.array[ScalarType],
                      matrix_mask: wp.array[wp.bool],
@@ -82,7 +82,7 @@ class BlockSparseLinearOperators(Generic[ScalarType, IndexType]):
     """
     The operator function for performing sparse matrix-transpose-vector products `x = A^T @ y`.
     Signature: ``ATy_op(
-                     A: BlockSparseLinearMatrices[ScalarType, IndexType, Any],
+                     A: BlockSparseMatrices[ScalarType, IndexType, Any],
                      y: wp.array[ScalarType],
                      x: wp.array[ScalarType],
                      matrix_mask: wp.array[wp.bool],
@@ -93,7 +93,7 @@ class BlockSparseLinearOperators(Generic[ScalarType, IndexType]):
     """
     The operator function for performing generalized sparse matrix-vector products `y = alpha * A @ x + beta * y`.
     Signature: ``gemv_op(
-                     A: BlockSparseLinearMatrices[ScalarType, IndexType, Any],
+                     A: BlockSparseMatrices[ScalarType, IndexType, Any],
                      x: wp.array[ScalarType],
                      y: wp.array[ScalarType],
                      alpha: ScalarType,
@@ -106,7 +106,7 @@ class BlockSparseLinearOperators(Generic[ScalarType, IndexType]):
     """
     The operator function for performing generalized sparse matrix-transpose-vector products `x = alpha * A^T @ y + beta * x`.
     Signature: ``gemvt_op(
-                     A: BlockSparseLinearMatrices[ScalarType, IndexType, Any],
+                     A: BlockSparseMatrices[ScalarType, IndexType, Any],
                      y: wp.array[ScalarType],
                      x: wp.array[ScalarType],
                      alpha: ScalarType,

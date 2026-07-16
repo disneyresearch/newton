@@ -2015,7 +2015,7 @@ def _correct_universal_constraint_velocities(
         bodies_q: Current body poses.
         world_mask: Per-world boolean flag to perform the computation (False = skip)
     Outputs:
-        target_cts_u: Corrected target constraint velocities.
+        target_cts_u: Corrected target constraint velocities (provided uncorrected as input).
     """
     # Retrieve the thread indices (= world index, joint index)
     wd_id, jt_id_loc = wp.tid()
