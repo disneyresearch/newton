@@ -197,11 +197,11 @@ def update_animation_targets(
                 animation_data.animation_frame,
                 animation_data.animation_q_j_ref,
                 animation_data.animation_indices,
-                control.joint_target_pos,
+                control.joint_target_q,
             ],
             device=device,
         )
-        control.joint_target_vel.zero_()
+        control.joint_target_qd.zero_()
         wp.launch(
             _advance_animation_frame,
             dim=animation_data.world_count,
@@ -373,10 +373,13 @@ class Example:
         self.state_0 = self.model.state()
         self.state_1 = self.model.state()
         self.control = self.model.control()
-        if self.use_mujoco_contacts:
-            self.contacts = newton.Contacts(self.solver.get_max_contact_count(), 0)
+        if solver == "mujoco" and self.use_mujoco_contacts:
+            self.collision_pipeline = newton.CollisionPipeline(
+                self.model, rigid_contact_max=self.solver.get_max_contact_count(), soft_contact_max=0
+            )
         else:
-            self.contacts = self.model.contacts()
+            self.collision_pipeline = newton.CollisionPipeline(self.model)
+        self.contacts = self.collision_pipeline.contacts()
 
         def _apply_pose_to_state(state, body_q, joint_q) -> None:
             state.joint_q.assign(joint_q)
@@ -609,7 +612,7 @@ class Example:
             self.viewer.apply_forces(self.state_0)
 
             if self.contacts is not None:
-                self.model.collide(self.state_0, self.contacts)
+                self.collision_pipeline.collide(self.state_0, self.contacts)
 
             if self.explicit_control:
                 # Step actuators
@@ -902,6 +905,8 @@ def apply_render_config(example: Example, cfg: ViewerConfig, exposure: float | N
 
 
 if __name__ == "__main__":
+    newton.use_coord_layout_targets = False
+
     parser = Example.create_parser()
     viewer, args = newton.examples.init(parser)
 

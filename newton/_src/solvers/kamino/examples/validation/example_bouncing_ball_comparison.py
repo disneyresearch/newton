@@ -87,11 +87,12 @@ class SolverSetup:
         print(f"Initial bodies: {self._ref_state.body_q.numpy()}")
 
         self.control = self.model.control()
-        self.contacts = self.model.contacts()
+        self.collision_pipeline = newton.CollisionPipeline(self.model)
+        self.contacts = self.collision_pipeline.contacts()
         self.time = wp.zeros(dtype=wp.float32, shape=1, device=self.model.device)
 
     def step(self, state_in: newton.State, sim_dt: float):
-        self.model.collide(state_in, self.contacts)
+        self.collision_pipeline.collide(state_in, self.contacts)
         self.solver.step(state_in, self.state_1, self.control, self.contacts, sim_dt)
         # Pull per-contact forces back into self.contacts.force (when allocated) so
         # the viewer's "Show Contacts -> Forces" / "Modes" layers have data to draw.

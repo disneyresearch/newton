@@ -627,7 +627,7 @@ class Example:
             self.viewer.apply_forces(self.state_0)
 
             if self.contacts is not None:
-                self.model.collide(self.state_0, self.contacts)
+                self.collision_pipeline.collide(self.state_0, self.contacts)
 
             if self.explicit_control:
                 # Step actuators
