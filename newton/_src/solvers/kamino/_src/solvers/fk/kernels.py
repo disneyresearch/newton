@@ -368,7 +368,7 @@ def _correct_joint_angle(angle: wp.float32, angle_ref: wp.float32) -> wp.float32
 @wp.func
 def _correct_joint_quaternion(quat: wp.vec4f, quat_ref: wp.vec4f) -> wp.vec4f:
     """Function flipping the sign of a quaternion if needed, so it is the closest to a reference."""
-    if wp.norm_l2(quat + quat_ref) < wp.norm_l2(quat - quat_ref):
+    if wp.length_sq(quat + quat_ref) < wp.length_sq(quat - quat_ref):
         return -quat
     return quat
 

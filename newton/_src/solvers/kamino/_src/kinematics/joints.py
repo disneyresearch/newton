@@ -76,7 +76,7 @@ def correct_quat_vector_coord(q_j_in: wp.vec4f, q_j_ref: wp.vec4f) -> wp.vec4f:
     closer to the reference quaternion `q_j_ref`, accounting for the fact
     that quaternions `q` and `-q` represent the same rotation.
     """
-    if wp.norm_l2(q_j_in + q_j_ref) < wp.norm_l2(q_j_in - q_j_ref):
+    if wp.length_sq(q_j_in + q_j_ref) < wp.length_sq(q_j_in - q_j_ref):
         q_j_in *= -1.0
     return q_j_in
 
