@@ -599,7 +599,7 @@ class Example:
 
     def capture(self):
         self.graph = None
-        if wp.get_device().is_cuda:
+        if wp.get_device().is_cuda and not wp.config.verify_cuda:
             with wp.ScopedCapture() as capture:
                 self.simulate()
             self.graph = capture.graph
