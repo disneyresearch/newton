@@ -633,16 +633,11 @@ def _build_free_velocity_bias_contacts(
     xi = inv_dt * penetration_k
     xi_relaxed = config.gamma * wp.min(0.0, xi) + wp.max(0.0, xi)
 
-    # Gate contact stabilization for restitutive impacts with
-    # critical restitution coefficients (i.e. epsilon_k >= 1.0)
-    # NOTE: Otherwise the bias would be too large and destabilize the solver
-    alpha = wp.where(epsilon_k >= 1.0, 0.0, 1.0)
-
     # Store the contact constraint stabilization bias in the output vector
     # NOTE: We still write zeros to overwrite previous values
     problem_v_b[ccio_k] = 0.0
     problem_v_b[ccio_k + 1] = 0.0
-    problem_v_b[ccio_k + 2] = alpha * xi_relaxed
+    problem_v_b[ccio_k + 2] = xi_relaxed
 
     # Initialize the restitutive Newton-type impact model term
     # NOTE: We still write zeros to overwrite previous values
@@ -707,6 +702,7 @@ def _build_free_velocity(
     v_f_j = wp.float32(0.0)
 
     # Iterate over each body to accumulate velocity contributions
+    v_minus = wp.float32(0.0)
     for i in range(nb):
         # Compute the Jacobian block index
         m_ji = cjmio + 6 * i
@@ -723,8 +719,18 @@ def _build_free_velocity(
         # Accumulate J_i @ u_i
         v_f_j += wp.dot(J_i, u_f_i)
 
-        # Accumulate the impact bias term
-        v_f_j += epsilon_j * wp.dot(J_i, u_i)
+        # Accumulate the previous velocity
+        v_minus += wp.dot(J_i, u_i)
+
+    # Special processing for incoming separated contacts, to correctly handle restitutive impacts
+    if v_b_j >= 0.0 and v_minus <= 0.0:
+        if v_minus + v_b_j <= 0.0:  # Case where the impact is about to happen in this time step
+            v_b_j *= 1.0 + epsilon_j  # Correct the bias so we bounce the correct amount
+        else:  # Case where the impact wouldn't happen in this time step: turn off restitution bias
+            epsilon_j = 0.0
+
+    # Impact bias term
+    v_f_j += epsilon_j * v_minus
 
     # Store sum of velocity bias terms
     problem_v_f[cts_offset] = v_f_j + v_b_j

@@ -200,7 +200,7 @@ def build_sphere_on_plane(
     # Use custom shape config if requested
     custom_shape_cfg = (
         newton.ModelBuilder.ShapeConfig(
-            gap=0.0,
+            gap=1e-2,
             margin=0.0,
             mu=friction if friction is not None else _builder.default_shape_cfg.mu,
             restitution=restitution if restitution is not None else _builder.default_shape_cfg.restitution,
