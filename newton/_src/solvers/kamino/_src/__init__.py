@@ -20,10 +20,13 @@ from .core.conversions import (
     convert_model_joint_actuation,
     convert_model_joint_transforms,
     convert_model_materials,
+    find_derived_material_pairs,
+    mix_derived_material_pairs,
     refresh_masked_body_inertia,
     validate_model_structural_updates,
 )
 from .core.joints import JOINT_QMAX, JOINT_QMIN, DofActuationPath, JointActuationType
+from .core.materials import MaterialMixMode
 from .core.model import ModelKamino
 from .core.state import StateKamino
 from .geometry.contacts import (
@@ -46,6 +49,7 @@ __all__ = [
     "ControlKamino",
     "DofActuationPath",
     "JointActuationType",
+    "MaterialMixMode",
     "ModelKamino",
     "SolverKaminoImpl",
     "StateKamino",
@@ -61,6 +65,8 @@ __all__ = [
     "convert_model_joint_actuation",
     "convert_model_joint_transforms",
     "convert_model_materials",
+    "find_derived_material_pairs",
+    "mix_derived_material_pairs",
     "refresh_masked_body_inertia",
     "reset_body_acceleration",
     "validate_model_structural_updates",

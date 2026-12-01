@@ -959,6 +959,10 @@ class SolverKamino(SolverBase, CouplingInterface):
         )
         # Scratch scalar for material update validation
         self._material_update_conflict = wp.empty(1, dtype=wp.int32, device=model.device)
+        # Pairs without explicit properties take the configured mix, matching contacts converted
+        # from Newton's collision pipeline; record them so material updates can re-mix them.
+        self._derived_material_pairs = self._kamino.find_derived_material_pairs(self._model_kamino)
+        self._mix_derived_material_pairs()
         # Create a collision detector if enabled in the config, otherwise
         # set to `None` to disable internal collision detection in Kamino
         self._collision_detector_kamino = None
@@ -2021,4 +2025,15 @@ class SolverKamino(SolverBase, CouplingInterface):
             self._model_kamino,
             self._material_first_shape,
             self._material_update_conflict,
+        )
+        self._mix_derived_material_pairs()
+
+    def _mix_derived_material_pairs(self) -> None:
+        """Mix the derived material-pair properties with the configured friction and restitution modes."""
+        materials_config = self._config.materials
+        self._kamino.mix_derived_material_pairs(
+            self._model_kamino,
+            self._derived_material_pairs,
+            friction_mix_mode=self._kamino.MaterialMixMode.from_string(materials_config.friction_mix_mode),
+            restitution_mix_mode=self._kamino.MaterialMixMode.from_string(materials_config.restitution_mix_mode),
         )

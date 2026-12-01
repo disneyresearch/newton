@@ -2350,6 +2350,61 @@ class TestSolverKaminoMasslessBodies(NewtonTestCase):
         self.assertIn("'tip'", message)
 
 
+class TestSolverKaminoMaterialMixModes(NewtonTestCase):
+    """Internally detected contacts use the configured friction and restitution mix modes."""
+
+    def setUp(self):
+        if not test_context.setup_done:
+            setup_tests(clear_cache=False)
+        self.default_device = wp.get_device(test_context.device)
+        setup_test_output(self)
+
+    def test_internal_detector_material_pairs_use_configured_mix_modes(self):
+        """Verify derived material pairs follow the configured modes, including after material updates."""
+        box_mu, ground_mu, box_e, ground_e = 0.2, 0.6, 0.3, 0.5
+        for friction_mode, restitution_mode, mix in (
+            ("average", "min", lambda a, b: (0.5 * (a + b), min(a, b))),
+            ("multiply", "max", lambda a, b: (a * b, max(a, b))),
+            ("min", "average", lambda a, b: (min(a, b), 0.5 * (a + b))),
+        ):
+            with self.subTest(friction_mode=friction_mode):
+                builder = newton.ModelBuilder(up_axis=newton.Axis.Z)
+                SolverKamino.register_custom_attributes(builder)
+                body = builder.add_body(xform=wp.transform(wp.vec3(0.0, 0.0, 0.1)), mass=1.0)
+                box_cfg = newton.ModelBuilder.ShapeConfig(mu=box_mu, restitution=box_e)
+                builder.add_shape_box(body, hx=0.1, hy=0.1, hz=0.1, cfg=box_cfg)
+                builder.add_ground_plane(cfg=newton.ModelBuilder.ShapeConfig(mu=ground_mu, restitution=ground_e))
+                model = builder.finalize(device=self.default_device)
+                materials = kamino_config.MaterialManagerConfig(
+                    friction_mix_mode=friction_mode, restitution_mix_mode=restitution_mode
+                )
+                solver = SolverKamino(
+                    model, config=SolverKamino.Config(use_collision_detector=True, materials=materials)
+                )
+
+                def pair_properties(solver=solver):
+                    first, second = sorted(solver._model_kamino.geoms.material.numpy()[:2], reverse=True)
+                    pair = first * (first + 1) // 2 + second
+                    pairs = solver._model_kamino.material_pairs
+                    return (
+                        pairs.static_friction.numpy()[pair],
+                        pairs.dynamic_friction.numpy()[pair],
+                        pairs.restitution.numpy()[pair],
+                    )
+
+                friction, restitution = mix(box_mu, ground_mu)[0], mix(box_e, ground_e)[1]
+                np.testing.assert_allclose(pair_properties(), [friction, friction, restitution], rtol=1e-6)
+
+                # Updating a shape material re-mixes the derived pair with the new value.
+                for attr in ("shape_material_mu", "shape_material_mu_static"):
+                    values = getattr(model, attr).numpy()
+                    values[0] = 0.4
+                    getattr(model, attr).assign(values)
+                solver.notify_model_changed(newton.ModelFlags.SHAPE_PROPERTIES)
+                friction = mix(0.4, ground_mu)[0]
+                np.testing.assert_allclose(pair_properties(), [friction, friction, restitution], rtol=1e-6)
+
+
 ###
 # Test execution
 ###

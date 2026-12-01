@@ -1,0 +1,1 @@
+Fix Kamino's internal collision detector ignoring the configured `friction_mix_mode` and `restitution_mix_mode`, which always averaged friction and restitution; derived material pairs now use the configured modes, including after runtime material updates.

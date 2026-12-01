@@ -524,7 +524,6 @@ class TestKaminoNotifyModelChanged(NewtonTestCase):
             material_pairs.dynamic_friction,
         )
         pointers = tuple(array.ptr for array in arrays)
-        pair_values = tuple(array.numpy().copy() for array in arrays[3:])
 
         # mu_static holds its own value after finalize, so a single-coefficient update edits the pair.
         model.shape_material_mu.assign(np.array([0.4, 0.4], dtype=np.float32))
@@ -536,8 +535,13 @@ class TestKaminoNotifyModelChanged(NewtonTestCase):
         np.testing.assert_allclose(materials.static_friction.numpy(), [DEFAULT_FRICTION, 0.4])
         np.testing.assert_allclose(materials.dynamic_friction.numpy(), [DEFAULT_FRICTION, 0.4])
         np.testing.assert_allclose(materials.restitution.numpy(), [DEFAULT_RESTITUTION, 0.3])
-        for actual, expected in zip(arrays[3:], pair_values, strict=True):
-            np.testing.assert_array_equal(actual.numpy(), expected)
+        # Pairs (0, 0), (1, 0), (1, 1): the default self-pair is explicit, and the others follow the
+        # default average friction and minimum restitution mixes of the updated materials.
+        expected_friction = [DEFAULT_FRICTION, 0.5 * (DEFAULT_FRICTION + 0.4), 0.4]
+        expected_restitution = [DEFAULT_RESTITUTION, min(DEFAULT_RESTITUTION, 0.3), 0.3]
+        np.testing.assert_allclose(material_pairs.static_friction.numpy(), expected_friction, rtol=1e-6)
+        np.testing.assert_allclose(material_pairs.dynamic_friction.numpy(), expected_friction, rtol=1e-6)
+        np.testing.assert_allclose(material_pairs.restitution.numpy(), expected_restitution, rtol=1e-6)
 
     def test_static_friction_update_propagates_on_its_own(self):
         """mu_static resolves to mu at finalize and is then updated independently of it."""

@@ -437,6 +437,33 @@ def get_material_mixing_function(
     return mix_func
 
 
+def mix_material_properties(mixmode: MaterialMixMode, value1: np.ndarray, value2: np.ndarray) -> np.ndarray:
+    """
+    Mixes two arrays of material property values on the host, matching :func:`get_material_mixing_function`.
+
+    Args:
+        mixmode: The mixing mode to apply.
+        value1: The first material property values.
+        value2: The second material property values.
+
+    Returns:
+        The element-wise mixed material property values.
+    """
+    match mixmode:
+        case MaterialMixMode.AVERAGE:
+            return 0.5 * (value1 + value2)
+        case MaterialMixMode.MULTIPLY:
+            return value1 * value2
+        case MaterialMixMode.MAX:
+            return np.maximum(value1, value2)
+        case MaterialMixMode.MIN:
+            return np.minimum(value1, value2)
+        case MaterialMixMode.GEOMETRIC_AVERAGE:
+            return np.sqrt(value1 * value2)
+        case _:
+            raise ValueError(f"Unsupported material mixing mode: {mixmode}")
+
+
 def make_get_mixed_material_pair_property(mixmode: MaterialMixMode = MaterialMixMode.AVERAGE):
     """
     Generates a Warp function to retrieve material pair

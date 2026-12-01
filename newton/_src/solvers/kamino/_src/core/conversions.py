@@ -39,7 +39,7 @@ from .joints import (
     has_friction_cts_wp,
     has_rod_dynamic_cts_wp,
 )
-from .materials import MaterialDescriptor, MaterialManager
+from .materials import MaterialDescriptor, MaterialManager, MaterialMixMode, mix_material_properties
 from .shapes import max_contacts_for_shape_pair
 from .size import SizeKamino
 from .types import mat63f, to_warp_int32_array
@@ -62,7 +62,9 @@ __all__ = [
     "convert_model_joint_transforms",
     "convert_model_materials",
     "convert_rigid_bodies",
+    "find_derived_material_pairs",
     "gather_joint_multipliers",
+    "mix_derived_material_pairs",
     "refresh_masked_body_inertia",
     "scatter_joint_multipliers",
     "validate_model_structural_updates",
@@ -1568,6 +1570,59 @@ def compute_material_first_shape(
             device=geom_material.device,
         )
     return first_shape
+
+
+def find_derived_material_pairs(model_kamino: ModelKamino) -> dict[str, np.ndarray]:
+    """Find the material-pair properties that have no explicit value and are derived by mixing.
+
+    Args:
+        model_kamino: Kamino model holding the material-pair tables.
+
+    Returns:
+        Boolean masks over the flattened lower-triangular pair tables, keyed by property name.
+    """
+    pairs = model_kamino.material_pairs
+    return {name: getattr(pairs, name).numpy() < 0.0 for name in _MATERIAL_PAIR_PROPERTIES}
+
+
+def mix_derived_material_pairs(
+    model_kamino: ModelKamino,
+    derived_pairs: dict[str, np.ndarray],
+    friction_mix_mode: MaterialMixMode,
+    restitution_mix_mode: MaterialMixMode,
+) -> None:
+    """Fill derived material-pair properties by mixing the current per-material properties.
+
+    Kamino's internal collision detector reads explicit pair values directly and otherwise mixes
+    with a fixed mode, so writing the configured mix into the pair tables applies the configured
+    modes to internally detected contacts as well.
+
+    Args:
+        model_kamino: Kamino model whose pair tables are updated in place.
+        derived_pairs: Masks from :func:`find_derived_material_pairs`.
+        friction_mix_mode: Mixing mode for static and dynamic friction.
+        restitution_mix_mode: Mixing mode for restitution.
+    """
+    materials = model_kamino.materials
+    pairs = model_kamino.material_pairs
+    first, second = np.tril_indices(materials.num_materials)
+    mix_modes = {
+        "restitution": restitution_mix_mode,
+        "static_friction": friction_mix_mode,
+        "dynamic_friction": friction_mix_mode,
+    }
+    for name in _MATERIAL_PAIR_PROPERTIES:
+        mask = derived_pairs[name]
+        if not mask.any():
+            continue
+        values = getattr(materials, name).numpy()
+        pair_values = getattr(pairs, name).numpy()
+        mixed = mix_material_properties(mix_modes[name], values[first], values[second])
+        pair_values[mask] = mixed[mask]
+        getattr(pairs, name).assign(pair_values)
+
+
+_MATERIAL_PAIR_PROPERTIES = ("restitution", "static_friction", "dynamic_friction")
 
 
 def convert_model_materials(
