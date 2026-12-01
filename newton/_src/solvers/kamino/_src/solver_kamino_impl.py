@@ -219,22 +219,22 @@ class SolverKaminoImpl(SolverBase):
         # Resolve the effective integrator before configuring physical compliance.
         # LOX solves the velocity of singular (prescribed) bodies, which the integrators then advance.
         integrate_singular_bodies = self._config.dynamics_solver == "lox"
+        integrator_kwargs = {
+            "alpha": self._config.angular_velocity_damping,
+            "integrate_singular_bodies": integrate_singular_bodies,
+        }
         # External contacts are evaluated at the start of a step; Moreau requires midpoint detection.
         if self._config.integrator == "euler":
-            self._integrator = IntegratorEuler(model=self._model, integrate_singular_bodies=integrate_singular_bodies)
+            self._integrator = IntegratorEuler(model=self._model, **integrator_kwargs)
         elif self._config.integrator == "moreau":
             if self._config.use_collision_detector:
-                self._integrator = IntegratorMoreauJean(
-                    model=self._model, integrate_singular_bodies=integrate_singular_bodies
-                )
+                self._integrator = IntegratorMoreauJean(model=self._model, **integrator_kwargs)
             else:
                 logger.warning(
                     "Falling back to the 'euler' integrator: 'moreau' requires "
                     "`use_collision_detector=True` to generate contacts at the mid-point."
                 )
-                self._integrator = IntegratorEuler(
-                    model=self._model, integrate_singular_bodies=integrate_singular_bodies
-                )
+                self._integrator = IntegratorEuler(model=self._model, **integrator_kwargs)
         else:
             raise ValueError(
                 f"Unsupported integrator type: Expected 'euler' or 'moreau', but got {self._config.integrator}."
