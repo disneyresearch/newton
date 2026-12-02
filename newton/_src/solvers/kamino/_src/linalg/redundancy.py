@@ -7,6 +7,7 @@ KAMINO: Detection and removal of the numerically redundant rows of batched symme
 
 from __future__ import annotations
 
+import os as _os
 from functools import cache
 
 import warp as wp
@@ -74,6 +75,29 @@ _SHIFTED_ROW_MARGIN = wp.constant(wp.float32(10.0))
 
 _REFERENCE_MARGIN = wp.constant(wp.float32(0.1))
 """Factor of the reference eigenvalue below which the kept rows fail the check."""
+
+_REFERENCE_RATE = wp.constant(wp.float32(float(_os.environ.get("KAMINO_REFERENCE_RATE", "1"))))
+"""EXPERIMENT: weight of a new eigenvalue in the log-space running average of the reference, 1 to replace it."""
+
+_REFERENCE_RATE_UP = wp.constant(
+    wp.float32(float(_os.environ.get("KAMINO_REFERENCE_RATE_UP", _os.environ.get("KAMINO_REFERENCE_RATE", "1"))))
+)
+"""EXPERIMENT: weight of a new eigenvalue above the reference in its running average."""
+
+_ROW_REFERENCE_FACTOR = wp.constant(wp.float32(float(_os.environ.get("KAMINO_ROW_REFERENCE", "0"))))
+"""EXPERIMENT: factor of the residual of a shifted row at its elimination above which it fails the check."""
+
+_BOUNDED_ITERATIONS = int(_os.environ.get("KAMINO_BOUNDED_ITERS", "0"))
+"""EXPERIMENT: largest number of kept rows shifted after an elimination to bound their smallest eigenvalue."""
+
+_BOUNDED_TARGET = float(_os.environ.get("KAMINO_BOUNDED_TARGET", "1"))
+"""EXPERIMENT: factor of the threshold up to which the eigenvalue of the kept rows is bounded after an elimination."""
+
+_ENTRY_FACTOR = wp.constant(wp.float32(float(_os.environ.get("KAMINO_ENTRY_FACTOR", "0"))))
+"""EXPERIMENT: factor of the threshold below which the kept rows fail the check, 0 to use the reference."""
+
+_LOG_FAILURES = wp.constant(wp.int32(int(_os.environ.get("KAMINO_LOG_FAILURES", "0"))))
+"""EXPERIMENT: print the side of each failed check."""
 
 _ITERATE_SEED = wp.constant(wp.int32(5381))
 """Seed of the initial iterate of the inverse iterations."""
@@ -279,6 +303,16 @@ def _update_shifts(
         A[wid, row * ld[wid] + row] += value
 
 
+@wp.func
+def _average_reference(reference: wp.float32, eigenvalue: wp.float32) -> wp.float32:
+    """Blend an eigenvalue into the reference by a log-space running average."""
+    value = wp.max(eigenvalue, FLOAT32_EPS)
+    rate = wp.where(value > reference, _REFERENCE_RATE_UP, _REFERENCE_RATE)
+    if reference <= 0.0 or rate >= 1.0:
+        return value
+    return wp.exp((1.0 - rate) * wp.log(reference) + rate * wp.log(value))
+
+
 @wp.kernel
 def _update_reference(
     # Inputs:
@@ -287,10 +321,67 @@ def _update_reference(
     # Outputs:
     reference: wp.array[wp.float32],
 ):
-    """Keep the eigenvalue of the kept rows of the eliminated worlds as the reference of their next checks."""
+    """Blend the eigenvalue of the kept rows of the eliminated worlds into the reference of their next checks."""
     wid = wp.tid()
     if pivot_rows[wid] > 0:
-        reference[wid] = eigenvalue[wid]
+        reference[wid] = _average_reference(reference[wid], eigenvalue[wid])
+
+
+@wp.kernel
+def _shift_weakest_kept_row(
+    # Inputs:
+    selected: wp.array[wp.int32],
+    num_kept: wp.array[wp.int32],
+    order: wp.array2d[wp.int32],
+    iterate: wp.array2d[wp.float32],
+    checked_eigenvalue: wp.array[wp.float32],
+    threshold: wp.float32,
+    allow_shift: wp.int32,
+    # Outputs:
+    shifted: wp.array2d[wp.int32],
+    eigenvalue: wp.array[wp.float32],
+    next_selected: wp.array[wp.int32],
+    num_completions: wp.array[wp.int32],
+):
+    """
+    Keep the eigenvalue of the kept rows of the selected worlds, and shift the kept row with the largest
+    component in the eigenvector estimate of the worlds whose eigenvalue is below the threshold.
+    """
+    wid = wp.tid()
+    next_selected[wid] = 0
+    if selected[wid] <= 0:
+        return
+    eigenvalue[wid] = checked_eigenvalue[wid]
+    m = num_kept[wid]
+    if allow_shift == 0 or m == 0 or checked_eigenvalue[wid] >= threshold:
+        return
+
+    # Find the kept row with the largest component in the Jacobi-scaled eigenvector estimate
+    best = wp.int32(0)
+    largest = wp.float32(-1.0)
+    for h in range(m):
+        value = wp.abs(iterate[wid, h])
+        if value > largest:
+            largest = value
+            best = h
+    shifted[wid, order[wid, best]] = 1
+    next_selected[wid] = selected[wid]
+    num_completions[wid] += 1
+
+
+@wp.kernel
+def _average_passed_reference(
+    # Inputs:
+    factor_dim: wp.array[wp.int32],
+    pivot_rows: wp.array[wp.int32],
+    eigenvalue: wp.array[wp.float32],
+    # Outputs:
+    reference: wp.array[wp.float32],
+):
+    """Blend the eigenvalue of the kept rows of the worlds passing the check into their reference."""
+    wid = wp.tid()
+    if factor_dim[wid] > 0 and pivot_rows[wid] == 0:
+        reference[wid] = _average_reference(reference[wid], eigenvalue[wid])
 
 
 @wp.kernel
@@ -616,12 +707,14 @@ def _make_check_kernel():
         diagonal: wp.array2d[wp.float32],
         reference: wp.array[wp.float32],
         threshold: wp.float32,
+        record: wp.int32,
         # Scratch:
         X: wp.array3d[wp.float32],
         V: wp.array2d[wp.float32],
         # Outputs:
         pivot_rows: wp.array[wp.int32],
         eigenvalue_out: wp.array[wp.float32],
+        row_reference: wp.array2d[wp.float32],
     ):
         wid, tid = wp.tid()
         threads = wp.block_dim()
@@ -645,8 +738,14 @@ def _make_check_kernel():
             schur = wp.float32(0.0)
             for c in range(m, k + 1):
                 schur += L_i[k, c] * L_i[k, c]
-            d = wp.max(diagonal[wid, order[wid, k]], FLOAT32_EPS)
-            if not ((schur - (1.0 + FLOAT32_EPS) * d) / d <= _SHIFTED_ROW_MARGIN * threshold):
+            row = order[wid, k]
+            d = wp.max(diagonal[wid, row], FLOAT32_EPS)
+            residual = (schur - (1.0 + FLOAT32_EPS) * d) / d
+            if record != 0:
+                row_reference[wid, row] = wp.max(residual, 0.0)
+            elif not (
+                residual <= wp.max(_SHIFTED_ROW_MARGIN * threshold, _ROW_REFERENCE_FACTOR * row_reference[wid, row])
+            ):
                 independent += 1
         failed = wp.tile_sum(wp.tile(independent))[0]
 
@@ -689,14 +788,19 @@ def _make_check_kernel():
             # NOTE: The regularization of the checked block lifts its Jacobi-scaled eigenvalues by `FLOAT32_EPS`
             eigenvalue = 1.0 / rayleigh - FLOAT32_EPS
 
-        # The kept rows are dependent if the smallest eigenvalue is small, or much smaller than its reference
+        # The kept rows are dependent if the smallest eigenvalue is small, and much smaller than its reference
         limit = threshold
-        if reference[wid] > 0.0:
+        if _ENTRY_FACTOR > 0.0:
+            limit = _ENTRY_FACTOR * threshold
+        elif reference[wid] > 0.0:
             limit = wp.min(threshold, _REFERENCE_MARGIN * reference[wid])
+        released = failed
         if not (eigenvalue >= limit):
             failed += 1
 
         # Select the world for a new elimination
+        if _LOG_FAILURES != 0 and tid == 0 and record == 0 and failed > 0:
+            wp.printf("CHECK_FAIL world %d released %d eigenvalue %g limit %g\n", wid, released, eigenvalue, limit)
         if tid == 0:
             pivot_rows[wid] = wp.where(failed > 0, rows, 0)
             eigenvalue_out[wid] = eigenvalue
@@ -794,6 +898,14 @@ class RedundantRowShift:
         self._initialized = wp.zeros(num_worlds, dtype=wp.int32, device=device)
         self._eigenvalue = wp.zeros(num_worlds, dtype=wp.float32, device=device)
         self._reference = wp.zeros(num_worlds, dtype=wp.float32, device=device)
+        self._row_reference = wp.zeros((num_worlds, rows), dtype=wp.float32, device=device)
+        self._checked_eigenvalue = wp.zeros(num_worlds, dtype=wp.float32, device=device)
+        self._completion_selected = (
+            wp.zeros(num_worlds, dtype=wp.int32, device=device),
+            wp.zeros(num_worlds, dtype=wp.int32, device=device),
+        )
+        self.num_completions = wp.zeros(num_worlds, dtype=wp.int32, device=device)
+        """EXPERIMENT: cumulative number of rows shifted to bound the eigenvalue of the kept rows."""
         self._recheck_rows = wp.zeros(num_worlds, dtype=wp.int32, device=device)
         self.pivot_rows = wp.zeros(num_worlds, dtype=wp.int32, device=device)
         """The number of block rows of each world to eliminate again after the last check, zero if it passed."""
@@ -1002,7 +1114,10 @@ class RedundantRowShift:
 
         # Check the new shifted rows of the eliminated worlds, for the reference eigenvalue of their next checks
         if self._factor is not None:
-            self._check_blocks(num_rows, self._recheck_rows, self._eigenvalue)
+            if _BOUNDED_ITERATIONS > 0:
+                self._complete_elimination(num_rows)
+            else:
+                self._check_blocks(num_rows, self._recheck_rows, self._eigenvalue, record=True)
             wp.launch(
                 _update_reference,
                 dim=self.num_worlds,
@@ -1018,6 +1133,30 @@ class RedundantRowShift:
             device=self.shifted.device,
         )
 
+    def _complete_elimination(self, num_rows: wp.array):
+        """Shift kept rows of the eliminated worlds until the smallest eigenvalue of their kept rows reaches the threshold."""
+        device = self.shifted.device
+        selected, next_selected = self._completion_selected
+        wp.copy(selected, num_rows)
+        for iteration in range(_BOUNDED_ITERATIONS + 1):
+            self._check_blocks(selected, self._recheck_rows, self._checked_eigenvalue, record=True)
+            wp.launch(
+                _shift_weakest_kept_row,
+                dim=self.num_worlds,
+                inputs=[
+                    selected,
+                    self._num_kept,
+                    self._order,
+                    self._iterate,
+                    self._checked_eigenvalue,
+                    wp.float32(_BOUNDED_TARGET * self.threshold),
+                    wp.int32(iteration < _BOUNDED_ITERATIONS),
+                ],
+                outputs=[self.shifted, self._eigenvalue, next_selected, self.num_completions],
+                device=device,
+            )
+            selected, next_selected = next_selected, selected
+
     def check(self):
         """
         Checks the rows shifted by the last elimination on the blocks selected by the last :meth:`load` or
@@ -1029,8 +1168,16 @@ class RedundantRowShift:
         if self._source is None:
             raise ValueError("The blocks must be loaded or assembled first.")
         self._check_blocks(self._num_rows, self.pivot_rows, self._eigenvalue)
+        if _REFERENCE_RATE < 1.0:
+            wp.launch(
+                _average_passed_reference,
+                dim=self.num_worlds,
+                inputs=[self._factor_dim, self.pivot_rows, self._eigenvalue],
+                outputs=[self._reference],
+                device=self._factor.device,
+            )
 
-    def _check_blocks(self, selected: wp.array, pivot_rows: wp.array, eigenvalue: wp.array):
+    def _check_blocks(self, selected: wp.array, pivot_rows: wp.array, eigenvalue: wp.array, record: bool = False):
         """
         Checks the shifted rows of the ``selected`` worlds, and writes the worlds failing it to ``pivot_rows``
         and the eigenvalue of their kept rows to ``eigenvalue``.
@@ -1118,10 +1265,11 @@ class RedundantRowShift:
                 self._diagonal,
                 self._reference,
                 wp.float32(self.threshold),
+                wp.int32(record),
                 self._rhs,
                 self._iterate,
             ],
-            outputs=[pivot_rows, eigenvalue],
+            outputs=[pivot_rows, eigenvalue, self._row_reference],
             block_dim=_CHECK_BLOCK_DIM,
             device=device,
         )
