@@ -70,7 +70,7 @@ _CHECK_ITERATIONS = 2
 _CHECK_BLOCK_DIM = 128
 """Number of threads per world of the check."""
 
-_SHIFTED_ROW_MARGIN = wp.constant(wp.float32(10.0))
+_SHIFTED_ROW_MARGIN = wp.constant(wp.float32(float(_os.environ.get("KAMINO_SHIFTED_ROW_MARGIN", "10"))))
 """Factor of the threshold above which the residual of a shifted row fails the check."""
 
 _REFERENCE_MARGIN = wp.constant(wp.float32(0.1))
