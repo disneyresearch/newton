@@ -1,0 +1,1 @@
+Add `PADMMSolverConfig.project_redundant_kinematics_bias` to `SolverKamino`, which removes the null part of the stabilization bias of the kinematic joint constraints dropped by `detect_redundant_kinematics`, so that closed kinematic loops with joint position errors no longer drift.

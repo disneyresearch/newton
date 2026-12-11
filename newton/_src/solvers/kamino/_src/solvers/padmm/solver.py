@@ -24,9 +24,16 @@ from ...core.size import SizeKamino
 from ...dynamics.dual import DualProblem
 from ...geometry.contacts import ContactsKamino
 from ...kinematics.limits import LimitsKamino
-from ...linalg import DirectSolver, IterativeSolver, LLTBlockedRCMSolver, LLTBlockedSolver, RedundantRowShift
+from ...linalg import (
+    DirectSolver,
+    IterativeSolver,
+    LLTBlockedRCMSolver,
+    LLTBlockedSolver,
+    RedundantRowProjection,
+    RedundantRowShift,
+)
 from ...utils.tile import get_block_dim, get_tile_size
-from ..common import check_uniform_redundancy_config, has_kinematic_loops
+from ..common import check_uniform_redundancy_config, max_loop_closing_kinematic_cts
 from .kernels import (
     _apply_dual_preconditioner_to_solution,
     _apply_dual_preconditioner_to_state,
@@ -163,6 +170,7 @@ class PADMMSolver:
         self._redundant_joints_update: str = "checked"
         self._kinematic_cts_offset: wp.array[wp.int32] | None = None
         self._num_kinematic_cts: wp.array[wp.int32] | None = None
+        self._redundant_projection: RedundantRowProjection | None = None
 
         # Declare the device cache
         self._device: wp.DeviceLike = None
@@ -366,8 +374,10 @@ class PADMMSolver:
 
         # Allocate the detection of redundant kinematic joint constraints if enabled and the model has loops
         self._redundant_joints = None
+        self._redundant_projection = None
         check_uniform_redundancy_config(self._config, "PADMM")
-        if self._config[0].detect_redundant_kinematics and has_kinematic_loops(model):
+        loop_cts = max_loop_closing_kinematic_cts(model)
+        if self._config[0].detect_redundant_kinematics and loop_cts > 0:
             self._kinematic_cts_offset = model.info.joint_kinematic_cts_group_offset
             self._num_kinematic_cts = model.info.num_joint_kinematic_cts
             self._redundant_joints_update = self._config[0].redundant_kinematics_update
@@ -391,6 +401,17 @@ class PADMMSolver:
                 block_scratch=block_scratch,
                 device=self._device,
             )
+
+            # Allocate the projection of the kinematic bias onto the range of the joint constraints
+            if self._config[0].project_redundant_kinematics_bias and not problem.sparse:
+                self._redundant_projection = RedundantRowProjection(
+                    num_worlds=self._size.num_worlds,
+                    max_rows=self._size.max_of_num_kinematic_joint_cts,
+                    max_columns=loop_cts,
+                    max_dim=self._size.max_of_max_total_cts,
+                    vector_size=self._size.sum_of_max_total_cts,
+                    device=self._device,
+                )
 
     def notify_model_changed(self, flags: ModelFlags | int) -> None:
         """Accept model changes, which need no backend-specific handling."""
@@ -767,6 +788,31 @@ class PADMMSolver:
 
             # Compute Cholesky/LDLT factorization of the Delassus matrix
             problem._delassus.compute(reset_to_zero=True)
+
+            # Remove the null part of the preconditioned kinematic bias from the free velocity
+            projection = self._redundant_projection
+            if projection is not None:
+                data = problem.data
+                solver = problem._delassus._solver
+                rows = (data.vio, self._kinematic_cts_offset, self._num_kinematic_cts)
+                if isinstance(solver, (LLTBlockedSolver, LLTBlockedRCMSolver)):
+                    permuted = isinstance(solver, LLTBlockedRCMSolver)
+                    projection.compute_basis_from_factor(
+                        data.dim,
+                        *rows,
+                        self._redundant_joints.shifts,
+                        solver.L,
+                        solver._stride() if permuted else data.dim,
+                        solver.inv_P if permuted else None,
+                    )
+                else:
+                    projection.compute_basis_from_solve(
+                        data.dim,
+                        *rows,
+                        self._redundant_joints.shifts,
+                        solve=lambda rhs, x: problem._delassus.solve(v=rhs, x=x),
+                    )
+                projection.project(*rows, source=data.v_b, target=data.v_f, scale=data.P)
 
     def _update_redundant_rows(self, problem: DualProblem, detect: bool, shift_matrix: bool = True):
         """

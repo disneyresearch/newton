@@ -1729,6 +1729,58 @@ class TestPADMMNullspaceRobustness(NewtonTestCase):
                     self.assertEqual(solver._config[0].dual_residual_mode, "standard" if iterative else "delassus")
                     self.assertEqual(config.dual_residual_mode, "delassus")
 
+    def test_09_project_redundant_kinematics_bias(self):
+        """Check that projecting the kinematic bias leaves its null part as the minimum-norm residual."""
+        for linear_solver in (LLTBlockedSolver, LLTBlockedRCMSolver, LLTSequentialSolver):
+            # Solve without a null part in the free velocity
+            test = make_redundant_fourbar(self.default_device, sparse=False, linear_solver=linear_solver)
+            config = PADMMSolver.Config(max_iterations=500, dual_tolerance=1e-6)
+            solver = PADMMSolver(model=test.model, problem=test.problem, config=config)
+            test.build()
+            bases = delassus_null_bases(test.problem)
+            solver.coldstart()
+            solver.solve(problem=test.problem)
+            lambdas_ref = solver.data.solution.lambdas.numpy()
+
+            for project in (False, True):
+                with self.subTest(linear_solver=linear_solver.__name__, project=project):
+                    config = PADMMSolver.Config(
+                        project_redundant_kinematics_bias=project, max_iterations=500, dual_tolerance=1e-6
+                    )
+                    solver = PADMMSolver(model=test.model, problem=test.problem, config=config)
+                    self.assertEqual(solver._redundant_projection is not None, project)
+
+                    # Add null-space components to the bias, and to the free velocity that includes it
+                    test.build()
+                    data = test.problem.data
+                    v_f = data.v_f.numpy()
+                    null_part = add_null_components(test.problem, data.v_f, bases, 1e-2) - v_f
+                    data.v_b.assign(data.v_b.numpy() + null_part / data.P.numpy())
+                    v_f = extract_problem_vector(test.problem.delassus, v_f + null_part, only_active_dims=True)
+                    null_part = extract_problem_vector(test.problem.delassus, null_part, only_active_dims=True)
+                    D = [D.astype(np.float64) for D in extract_delassus(test.problem.delassus, only_active_dims=True)]
+                    P = extract_problem_vector(test.problem.delassus, data.P.numpy(), only_active_dims=True)
+                    solver.coldstart()
+                    solver.solve(problem=test.problem)
+                    self.assertTrue(bool(solver.data.status.numpy()[0]["converged"]))
+                    self.assertGreater(int(solver._redundant_joints.shifted.numpy().sum()), 0)
+
+                    # Check that the projected solves leave the null part as the residual of the original targets,
+                    # with the solution of the targets without it, unlike the larger residual of the dropped rows
+                    lambdas = solver.data.solution.lambdas.numpy()
+                    lambdas_w = extract_problem_vector(test.problem.delassus, lambdas, only_active_dims=True)
+                    for w in range(len(D)):
+                        residual = D[w] @ (lambdas_w[w] / P[w]) + v_f[w]
+                        scale = np.abs(null_part[w]).max()
+                        if project:
+                            np.testing.assert_allclose(residual, null_part[w], rtol=0.0, atol=1e-3 * scale)
+                        else:
+                            self.assertGreater(np.abs(residual - null_part[w]).max(), 0.1 * scale)
+                    if project:
+                        np.testing.assert_allclose(
+                            lambdas, lambdas_ref, rtol=0.0, atol=1e-3 * np.abs(lambdas_ref).max()
+                        )
+
 
 ###
 # Test execution

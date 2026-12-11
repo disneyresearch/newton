@@ -809,6 +809,24 @@ class PADMMSolverConfig:
     Must be the same in all worlds. Defaults to `"checked"`.
     """
 
+    project_redundant_kinematics_bias: bool = field(default=False, kw_only=True)
+    """
+    Whether to remove the null part of the stabilization bias of the kinematic joint constraints, when
+    `detect_redundant_kinematics` drops some of them.
+
+    The dropped rows carry no impulse, so the kept rows reach their velocity targets exactly, and the
+    inconsistent part of the bias, e.g. of a closed loop with a joint position error, remains as a residual
+    of the dropped rows only, amplified by the redundancy. Removing the orthogonal projection of the bias
+    onto the null space of the joint constraints instead spreads the residual evenly, as without the
+    detection, which avoids a drift of the joint positions.
+
+    The null space is computed from the factorized Delassus matrix at every step, by solving for one column
+    per dropped row. This costs about one linear solve per 16 dropped rows with the `LLTB` and `LLTBRCM`
+    linear solvers, and per dropped row otherwise, which is mostly relevant for accurate reference solves.
+    Only applies with dense Delassus matrices and when the detection runs. The setting of the first world
+    applies to all worlds. Defaults to `False`.
+    """
+
     unpenalized_bilateral_rows: bool = field(default=True, kw_only=True)
     """
     Whether to remove the ALM penalty from the bilateral joint constraints, i.e. the joint dynamics and

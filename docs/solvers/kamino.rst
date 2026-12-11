@@ -215,6 +215,18 @@ kinematic joint rows. Such models can set
 ``detect_redundant_kinematics = False``, together with
 ``unpenalized_bilateral_rows = False`` with PADMM if their joints are redundant.
 
+Since the dropped rows carry no impulse, the kept rows reach their velocity
+targets exactly. The inconsistent part of the targets, e.g. of the Baumgarte
+stabilization of a loop with a joint position error, then remains on the
+dropped rows only, amplified by the redundancy, which can let the joint
+positions drift. The opt-in ``project_redundant_kinematics_bias`` removes the
+orthogonal projection of the stabilization bias onto the null space of the
+joint constraints before the solve, which leaves the minimum-norm residual as
+without the detection. The null space is solved for at every step with the
+factorized Delassus matrix, by batches of 16 dropped rows with ``LLTB`` and
+``LLTBRCM`` and one row at a time otherwise, so the option mostly suits
+accurate reference solves. It only applies to dense dynamics.
+
 SCC unilateral subsolvers
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 

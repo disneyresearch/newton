@@ -32,6 +32,7 @@ from .linear import (
     LLTSequentialSolver,
 )
 from .redundancy import RedundantRowShift
+from .redundancy_projection import RedundantRowProjection
 
 # Register the additional factorization backends for selection through
 # ConstrainedDynamicsConfig.linear_solver_type.
@@ -74,6 +75,7 @@ __all__ = [
     "LinearSolverNameToType",
     "LinearSolverType",
     "LinearSolverTypeToName",
+    "RedundantRowProjection",
     "RedundantRowShift",
     "prefix_offsets",
     "segment_local_indices",

@@ -23,8 +23,16 @@ def has_kinematic_loops(model: ModelKamino) -> bool:
     Without loops, each kinematic joint constrains a distinct body relative to the rest of its tree,
     so the kinematic constraints are never redundant. Immovable bodies count as the world body.
     """
+    return max_loop_closing_kinematic_cts(model) > 0
+
+
+def max_loop_closing_kinematic_cts(model: ModelKamino) -> int:
+    """
+    Returns the largest number of kinematic constraints of the joints closing kinematic loops across worlds,
+    which bounds the number of redundant kinematic constraints, and is zero without closed loops.
+    """
     if model.size.sum_of_num_joints == 0:
-        return False
+        return 0
 
     # Union-find over the bodies, with one node per world for the world body and the immovable bodies
     num_bodies = model.size.sum_of_num_bodies
@@ -41,8 +49,9 @@ def has_kinematic_loops(model: ModelKamino) -> bool:
             node = root[node]
         return node
 
-    # Detect a loop when a joint connects two bodies that are already connected
+    # Count the constraints of the joints connecting two bodies that are already connected
     joints = model.joints
+    loop_cts = [0] * model.size.num_worlds
     for wid, bid_B, bid_F, num_cts in zip(
         joints.wid.numpy(), joints.bid_B.numpy(), joints.bid_F.numpy(), joints.num_kinematic_cts.numpy(), strict=True
     ):
@@ -51,9 +60,10 @@ def has_kinematic_loops(model: ModelKamino) -> bool:
         base = find(int(bid_B) if bid_B >= 0 else num_bodies + int(wid))
         follower = find(int(bid_F) if bid_F >= 0 else num_bodies + int(wid))
         if base == follower:
-            return True
-        root[follower] = base
-    return False
+            loop_cts[int(wid)] += int(num_cts)
+        else:
+            root[follower] = base
+    return max(loop_cts)
 
 
 def check_uniform_redundancy_config(configs: list[Any], solver_name: str) -> None:
