@@ -77,7 +77,7 @@ class Example:
         if self.animated:
             robot_builder.default_shape_cfg.mu = 0.1
         # Load the DR Legs USD and add it to the builder
-        asset_path = newton.utils.download_asset("disneyresearch", ref="537afecfb7088001716526abf1679164a00fc7a8")
+        asset_path = newton.utils.download_asset("disneyresearch", ref="02ea51ad578f4df3a6c7d1504e74dd4a7b51d194")
         asset_file = str(asset_path / "dr_legs" / "usd" / "dr_legs_with_meshes_and_boxes.usda")
         robot_builder.add_usd(
             asset_file,
