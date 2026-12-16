@@ -76,11 +76,8 @@ class Example:
         robot_builder.default_shape_cfg.gap = 1e-2
         if self.animated:
             robot_builder.default_shape_cfg.mu = 0.1
-        # Load the DR Legs USD and add it to the builder.
-        # Pinned to an older revision: the current one is better for RL but tips over
-        # differently in simulation, which the SCC contact regressions detect. Drop the
-        # ref once that is understood.
-        asset_path = newton.utils.download_asset("disneyresearch", ref="261cd1f429619d8ef4f546bd788ab9dea906b5e1")
+        # Load the DR Legs USD and add it to the builder
+        asset_path = newton.utils.download_asset("disneyresearch", ref="537afecfb7088001716526abf1679164a00fc7a8")
         asset_file = str(asset_path / "dr_legs" / "usd" / "dr_legs_with_meshes_and_boxes.usda")
         robot_builder.add_usd(
             asset_file,
@@ -95,23 +92,6 @@ class Example:
         if self.animated:
             # Increase P-gain for animation
             robot_builder.joint_target_ke = [150.0 if ke > 0.0 else 0.0 for ke in robot_builder.joint_target_ke]
-        else:
-            # Set joint armature and viscous damping for better
-            # stability of the implicit joint-space PD controller
-            robot_builder.joint_armature = [0.011] * robot_builder.joint_dof_count
-            robot_builder.joint_damping = [0.044] * robot_builder.joint_dof_count
-            if self.dynamics_solver == "padmm":
-                # Keep the passive DoFs of the leg linkages light, with damping below their link inertias
-                for dof, mode in enumerate(robot_builder.joint_target_mode):
-                    if mode == newton.JointTargetMode.NONE:
-                        robot_builder.joint_armature[dof] = 0.0
-                        robot_builder.joint_damping[dof] = 1e-3
-            robot_builder.joint_target_ke = [
-                10.0 if mode != newton.JointTargetMode.NONE else 0.0 for mode in robot_builder.joint_target_mode
-            ]
-            robot_builder.joint_target_kd = [
-                2.0 if mode != newton.JointTargetMode.NONE else 0.0 for mode in robot_builder.joint_target_mode
-            ]
 
         effort_limit_override = getattr(args, "joint_effort_limit", None) if args else None
         if effort_limit_override is not None:
