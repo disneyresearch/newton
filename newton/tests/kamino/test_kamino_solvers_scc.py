@@ -3902,8 +3902,8 @@ class TestSCCSolver(NewtonTestCase):
         example.solver.reset(state=example.state_1, config=reset_config)
         # Reset updates the captured buffers in place; keep their owning graph alive.
 
-        base_start = example.state_0.body_q.numpy()[0, :3].copy()
         contact_seen = False
+        landed_xy = None
         post_settle_penetration = []
         post_settle_xy = []
         for step_idx in range(400):
@@ -3911,6 +3911,8 @@ class TestSCCSolver(NewtonTestCase):
             contact_seen = contact_seen or int(example.contacts.rigid_contact_count.numpy()[0]) > 0
             contacts_kamino = example.solver._contacts_kamino
             contact_count = int(contacts_kamino.world_active_contacts.numpy()[0])
+            if step_idx == 40:
+                landed_xy = example.state_0.body_q.numpy()[0, :2].copy()
             if step_idx >= 40 and contact_count > 0:
                 gaps = contacts_kamino.gapfunc.numpy()[:contact_count, 3]
                 post_settle_penetration.append(float(max(0.0, -np.min(gaps))))
@@ -3919,12 +3921,11 @@ class TestSCCSolver(NewtonTestCase):
 
         body_q = example.state_0.body_q.numpy()
         body_qd = example.state_0.body_qd.numpy()
-        base_delta_xy = body_q[0, :2] - base_start[:2]
 
         self.assertTrue(contact_seen)
         self.assertTrue(np.all(np.isfinite(body_q)))
         self.assertTrue(np.all(np.isfinite(body_qd)))
-        self.assertLess(float(np.linalg.norm(base_delta_xy)), 0.008)
+        self.assertLess(float(np.linalg.norm(body_q[0, :2] - landed_xy)), 0.001)
         self.assertGreater(len(post_settle_penetration), 0)
         self.assertLess(float(np.percentile(post_settle_penetration, 95)), 0.0035)
         self.assertLess(float(np.linalg.norm(post_settle_xy[-1] - post_settle_xy[0])), 2.0e-4)

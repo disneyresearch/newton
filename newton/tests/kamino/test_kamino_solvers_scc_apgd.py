@@ -1051,12 +1051,14 @@ class TestSCCAPGDDynamics(NewtonTestCase):
             example.solver.reset(state=example.state_0, config=reset)
             example.solver.reset(state=example.state_1, config=reset)
             example.capture()
-            start = example.state_0.body_q.numpy()[0, :2].copy()
+            landed_xy = None
             penetration = []
             settled_xy = []
             for step in range(150):
                 example.step()
                 count = int(contacts.world_active_contacts.numpy()[0])
+                if step == 40:
+                    landed_xy = example.state_0.body_q.numpy()[0, :2].copy()
                 if step >= 40 and count:
                     penetration.append(float(max(0.0, -np.min(contacts.gapfunc.numpy()[:count, 3]))))
                 if step >= 75:
@@ -1064,7 +1066,7 @@ class TestSCCAPGDDynamics(NewtonTestCase):
             self.assertTrue(np.all(np.isfinite(example.state_0.body_qd.numpy())))
             self.assertGreater(len(penetration), 0)
             self.assertLess(float(np.percentile(penetration, 95)), 0.0035)
-            self.assertLess(float(np.linalg.norm(settled_xy[-1] - start)), 0.008)
+            self.assertLess(float(np.linalg.norm(settled_xy[-1] - landed_xy)), 0.001)
             self.assertLess(float(np.linalg.norm(settled_xy[-1] - settled_xy[0])), 7.5e-5)
 
 
