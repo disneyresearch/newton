@@ -291,30 +291,31 @@ class Example:
 
         # Match joints from USD to model joints
         joint_label = list(self.model.joint_label)
-        joint_q_start = self.model.joint_q_start.numpy()
         try:
-            channel_coords = np.array(
-                [joint_q_start[joint_label.index(path)] for path in animation_joint_paths],
-                dtype=np.int32,
-            )
+            animation_joints = [joint_label.index(path) for path in animation_joint_paths]
         except ValueError as e:
             raise RuntimeError(f"Animation joint not found in model.joint_label: {e}") from e
+        channel_coords = self.model.joint_q_start.numpy()[animation_joints]
+        channel_dofs = self.model.joint_qd_start.numpy()[animation_joints]
 
-        #
-        world_coords_offsets = np.arange(self.model.world_count, dtype=np.int64) * (
-            self.model.joint_coord_count // self.model.world_count
-        )
-        self.animation_data = wp.array(
-            np.load(animation_asset, allow_pickle=True),
-            dtype=wp.float32,
-            device=self.device,
-        )
+        # Offset the channel indices of each world
+        world_ids = np.arange(self.model.world_count)[:, None]
+        coords_per_world = self.model.joint_coord_count // self.model.world_count
+        dofs_per_world = self.model.joint_dof_count // self.model.world_count
         self.animation_indices = wp.array(
-            channel_coords[None, :] + world_coords_offsets[:, None],
-            dtype=wp.int32,
-            device=self.device,
+            channel_coords[None, :] + world_ids * coords_per_world, dtype=wp.int32, device=self.device
         )
+        self.animation_dof_indices = wp.array(
+            channel_dofs[None, :] + world_ids * dofs_per_world, dtype=wp.int32, device=self.device
+        )
+
+        # Load joint positions and finite-difference velocities, at rest on the last frame since it is held
         self.animation_dt = 0.01
+        animation_q = np.load(animation_asset, allow_pickle=True)
+        animation_qd = np.gradient(animation_q, self.animation_dt, axis=0)
+        animation_qd[-1] = 0.0
+        self.animation_data = wp.array(animation_q, dtype=wp.float32, device=self.device)
+        self.animation_qd = wp.array(animation_qd, dtype=wp.float32, device=self.device)
 
     def _advance_time(self):
         """Advances the current simulation time by ``dt``."""
@@ -339,17 +340,21 @@ class Example:
         def animation_target_update_kernel(
             animation_dt: wp.float32,
             animation_data: wp.array2d[wp.float32],
+            animation_qd: wp.array2d[wp.float32],
             animation_indices: wp.array2d[wp.int32],
+            animation_dof_indices: wp.array2d[wp.int32],
             time: wp.array[wp.float32],
             joint_target_q: wp.array[wp.float32],
+            joint_target_qd: wp.array[wp.float32],
         ):
             # Retrieve the world and channel index from the thread ID
             wid, cid = wp.tid()
             t = time[wid]  # Current time
             # Compute animation index based on animation fps, clamp by animation length
             anim_id = wp.min(wp.int32(wp.floor(t / animation_dt)), animation_data.shape[0] - 1)
-            # Update animation target
+            # Update animation targets
             joint_target_q[animation_indices[wid, cid]] = animation_data[anim_id, cid]
+            joint_target_qd[animation_dof_indices[wid, cid]] = animation_qd[anim_id, cid]
 
         wp.launch(
             animation_target_update_kernel,
@@ -357,9 +362,12 @@ class Example:
             inputs=[
                 self.animation_dt,
                 self.animation_data,
+                self.animation_qd,
                 self.animation_indices,
+                self.animation_dof_indices,
                 self.time,
                 self.control.joint_target_q,
+                self.control.joint_target_qd,
             ],
             device=self.device,
         )
