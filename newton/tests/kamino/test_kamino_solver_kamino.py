@@ -453,7 +453,7 @@ class TestSolverKaminoConfig(NewtonTestCase):
         for example, mode, selector, default in (
             (G1, "scc", "bilateral", "LLTBRCM"),
             (H1, "scc", "bilateral", "LLTBRCM"),
-            (DRLegs, "padmm", "linear", "LLTB"),
+            (DRLegs, "padmm", "linear", "LLTBRCM"),
             (DRLegs, "scc", "bilateral", "LLTBRCM"),
         ):
             parser = example.create_parser()

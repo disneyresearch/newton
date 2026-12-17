@@ -55,7 +55,7 @@ class Example:
             self.integrator = "moreau" if self.dynamics_solver == "scc" else "euler"
         # Moreau-Jean detects Newton contacts at the step midpoint, inside the solver
         self.solver_owns_pipeline = self.integrator == "moreau"
-        self.linear_solver_type = getattr(args, "linear_solver_type", None) or "LLTB"
+        self.linear_solver_type = getattr(args, "linear_solver_type", None) or "LLTBRCM"
         self.linear_solver_kwargs = getattr(args, "linear_solver_kwargs", {}) if args else {}
         target_sim_dt = self.frame_dt / 12 if self.dynamics_solver == "scc" else 0.01
         self.sim_substeps = max(1, round(self.frame_dt / target_sim_dt))
@@ -390,7 +390,7 @@ class Example:
             choices=("LLTB", "LLTBRCM", "LDL", "CR"),
             default=None,
             type=str.upper,
-            help="Kamino dynamics linear solver (default: LLTB).",
+            help="Kamino dynamics linear solver (default: LLTBRCM).",
         )
         parser.add_argument(
             "--bilateral-solver-type",
