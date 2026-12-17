@@ -19,6 +19,8 @@ import newton
 from newton._src.sim import Model, ModelBuilder, State
 from newton._src.sim.contacts import Contacts
 from newton._src.solvers.kamino._src.geometry.contacts import (
+    UNREACHABLE_CONTACT_SPEED_MARGIN,
+    UNREACHABLE_CONTACT_SPEED_SCALE,
     ContactMode,
     ContactsKamino,
     convert_contacts_kamino_to_newton,
@@ -1543,6 +1545,43 @@ class TestGeometryContactConversions(NewtonTestCase):
         # Without speculative contacts, the sphere penetrates the ground on impact
         heights_touch, _ = drop_sphere(gap=0.0, cull_unreachable_contacts=True)
         self.assertLess(np.min(heights_touch), radius - 1.0e-2)
+
+    def test_13c_unreachable_contact_reach_config(self):
+        """The dynamics config of the solver sets the reach of the unreachable contact cull."""
+        half_extent, hover, speed, dt = 0.1, 1.0e-3, 0.2, 0.01
+
+        def step_box(speed_scale: float, speed_margin: float) -> float:
+            # Move a box towards the ground at a speed that closes its gap within the step
+            builder = newton.ModelBuilder()
+            shape_cfg = newton.ModelBuilder.ShapeConfig(margin=0.0, gap=0.1, mu=0.5, restitution=0.0)
+            body = builder.add_body(xform=wp.transform(wp.vec3(0.0, 0.0, half_extent + hover), wp.quat_identity()))
+            builder.body_qd[body] = wp.spatial_vector(0.0, 0.0, -speed, 0.0, 0.0, 0.0)
+            builder.add_shape_box(body, hx=half_extent, hy=half_extent, hz=half_extent, cfg=shape_cfg)
+            builder.add_ground_plane(cfg=shape_cfg)
+            model = builder.finalize(device=self.default_device)
+
+            config = newton.solvers.SolverKamino.Config(dynamics_solver="padmm")
+            config.dynamics.unreachable_contact_speed_scale = speed_scale
+            config.dynamics.unreachable_contact_speed_margin = speed_margin
+            solver = newton.solvers.SolverKamino(model, config=config)
+            pipeline = newton.CollisionPipeline(model, rigid_contact_max=_NEWTON_CONTACT_CAPACITY)
+            contacts = pipeline.contacts()
+            state_0, state_1 = model.state(), model.state()
+            pipeline.collide(state_0, contacts)
+            solver.step(state_0, state_1, model.control(), contacts, dt)
+            return float(state_1.body_q.numpy()[0, 2])
+
+        # The solver defaults to the reach of the contact conversion
+        dynamics = newton.solvers.SolverKamino.Config(dynamics_solver="padmm").dynamics
+        self.assertEqual(dynamics.unreachable_contact_speed_scale, UNREACHABLE_CONTACT_SPEED_SCALE)
+        self.assertEqual(dynamics.unreachable_contact_speed_margin, UNREACHABLE_CONTACT_SPEED_MARGIN)
+
+        # The default reach keeps the speculative contacts, so the box stops at the ground
+        self.assertGreater(
+            step_box(UNREACHABLE_CONTACT_SPEED_SCALE, UNREACHABLE_CONTACT_SPEED_MARGIN), half_extent - 1.0e-4
+        )
+        # Without reach, every speculative contact is culled and the box sinks into the ground
+        self.assertLess(step_box(0.0, 0.0), half_extent - 5.0e-4)
 
     def test_14_angular_friction_transport(self):
         """Transport and mix angular friction from Newton contacts."""

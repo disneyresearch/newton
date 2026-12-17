@@ -1619,6 +1619,9 @@ class TestSolverKaminoStatus(NewtonTestCase):
 
         dynamics = kamino_config.ConstrainedDynamicsConfig()
         self.assertTrue(dynamics.cull_unreachable_contacts)
+        for name in ("unreachable_contact_speed_scale", "unreachable_contact_speed_margin"):
+            with self.assertRaisesRegex(ValueError, name):
+                kamino_config.ConstrainedDynamicsConfig(**{name: -1.0})
         with self.assertWarnsRegex(newton.NewtonDeprecationWarning, "cull_unreachable_contacts") as warning:
             dynamics.cull_speculative_contacts = True
         self.assertEqual(warning.filename, __file__)

@@ -507,14 +507,29 @@ class ConstrainedDynamicsConfig(ConfigBase):
     :attr:`ConstraintStabilizationConfig.delta`, that cannot close their gap within the step.
 
     A contact is kept if its gap beyond :attr:`ConstraintStabilizationConfig.delta` is at most
-    ``dt * (2 * v_a + 1 m/s)``, where ``v_a`` is the normal approach velocity of its points at the poses
-    where it was detected, i.e. the start poses, or the midpoint poses with the ``"moreau"`` integrator.
+    ``dt * (s * v_a + v_m)``, where ``v_a`` is the normal approach velocity of its points at the poses
+    where it was detected, i.e. the start poses, or the midpoint poses with the ``"moreau"`` integrator,
+    ``s`` is :attr:`unreachable_contact_speed_scale` and ``v_m`` is :attr:`unreachable_contact_speed_margin`.
     The others would carry no impulse, but their large gap-closing velocity can prevent
-    PADMM from converging. To ignore all speculative contacts instead, set the contact gap of the shapes
-    to zero.
+    PADMM from converging. To ignore all speculative contacts instead, set both to zero, or set the contact
+    gap of the shapes to zero.
 
     The LOX backend keeps all speculative contacts independently of this setting.
     Defaults to `True`.
+    """
+
+    unreachable_contact_speed_scale: float = 2.0
+    """
+    The safety factor on the normal approach velocity of the contact points when culling
+    the speculative contacts that cannot close their gap within the step, see :attr:`cull_unreachable_contacts`.\n
+    Defaults to `2.0`, which covers an approach velocity that doubles within the step.
+    """
+
+    unreachable_contact_speed_margin: float = 1.0
+    """
+    The normal velocity [m/s] that the contact points of a speculative contact are assumed to possibly gain
+    within the step, on top of their scaled approach velocity, see :attr:`cull_unreachable_contacts`.\n
+    Defaults to `1.0`.
     """
 
     @property
@@ -595,6 +610,10 @@ class ConstrainedDynamicsConfig(ConfigBase):
                 f"Invalid linear_solver_type: {self.linear_solver_type}. "
                 f"Must be one of {supported_linear_solver_types}."
             )
+
+        for name in ("unreachable_contact_speed_scale", "unreachable_contact_speed_margin"):
+            if getattr(self, name) < 0.0:
+                raise ValueError(f"Invalid {name}: {getattr(self, name)}. Must be non-negative.")
 
     @override
     def __post_init__(self):

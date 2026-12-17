@@ -108,6 +108,8 @@ class _NewtonContactDetector:
                 self._config.dynamics_solver != "lox" and self._config.dynamics.cull_unreachable_contacts
             ),
             dt=self._model.time.dt,
+            reach_scale=self._config.dynamics.unreachable_contact_speed_scale,
+            reach_speed=self._config.dynamics.unreachable_contact_speed_margin,
         )
 
 

@@ -1543,6 +1543,8 @@ class SolverKamino(SolverBase, CouplingInterface):
             geom_friction_mode=self._model_kamino.geoms.friction_mode,
             cull_unreachable_contacts=self._solver_kamino.cull_unreachable_contacts,
             dt=dt,
+            reach_scale=self._config.dynamics.unreachable_contact_speed_scale,
+            reach_speed=self._config.dynamics.unreachable_contact_speed_margin,
         )
 
     @override
