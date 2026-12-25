@@ -962,7 +962,7 @@ class JointBlockSolver:
         """Assemble normalized joint blocks directly from their body contributions."""
         state = path.data.state
         state.bilateral_preconditioner.zero_()
-        problem.delassus.diagonal(state.scratch)
+        problem.delassus.physical_diagonal(state.scratch)
         wp.launch(
             _assemble_diagonal,
             dim=(self._worlds, self._n),

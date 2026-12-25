@@ -187,7 +187,7 @@ def factor_sparse(path, problem):
     solver, state = path.bilateral_solver, path.data.state
     solver.values.zero_()
     state.bilateral_preconditioner.zero_()
-    problem.delassus.diagonal(state.scratch)
+    problem.delassus.physical_diagonal(state.scratch)
     wp.launch(
         _sparse_diagonal,
         dim=(solver.pivot_count, 6),

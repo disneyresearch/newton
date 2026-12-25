@@ -10,7 +10,7 @@ import numpy as np
 import warp as wp
 
 import newton
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
+from newton._src.solvers.kamino._src.linalg import DenseOperator, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize import rcm_batch
 from newton._src.solvers.kamino._src.linalg.factorize.llt_blocked_rcm_solver import LLTBlockedRCMSolver
 from newton.tests.kamino import setup_test_output, setup_tests, test_context
@@ -72,7 +72,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
                     expected[start : start + len(vector)] = np.linalg.solve(matrix, vector)
                 data = wp.array(storage, dtype=wp.float32, device=self.default_device)
                 solver = LLTBlockedRCMSolver(
-                    operator=DenseLinearOperatorData(info=info, mat=data),
+                    operator=DenseOperator(info=info, mat=data),
                     block_size=8,
                     parallel_factorization=parallel,
                     device=self.default_device,
@@ -186,7 +186,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         matrix_wp = wp.array(matrix_1.reshape(1, -1), dtype=wp.float32, device=self.default_device)
         rhs_wp = wp.array(rhs_np, dtype=wp.float32, device=self.default_device)
         result_wp = wp.zeros(n, dtype=wp.float32, device=self.default_device)
-        operator = DenseLinearOperatorData(info=info, mat=matrix_wp)
+        operator = DenseOperator(info=info, mat=matrix_wp)
         solver = LLTBlockedRCMSolver(
             operator=operator,
             block_size=32,
@@ -231,7 +231,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         matrix_wp = wp.array(matrix.reshape(1, -1), dtype=wp.float32, device=self.default_device)
         rhs_wp = wp.array(rhs, dtype=wp.float32, device=self.default_device)
         result_wp = wp.zeros(n, dtype=wp.float32, device=self.default_device)
-        operator = DenseLinearOperatorData(info=info, mat=matrix_wp)
+        operator = DenseOperator(info=info, mat=matrix_wp)
         solver = LLTBlockedRCMSolver(operator=operator, block_size=4, device=self.default_device)
 
         solver.compute(matrix_wp)
@@ -266,7 +266,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         matrix_wp = wp.array(matrix.reshape(1, -1), dtype=wp.float32, device=self.default_device)
         rhs_wp = wp.array(rhs, dtype=wp.float32, device=self.default_device)
         result_wp = wp.zeros(n, dtype=wp.float32, device=self.default_device)
-        operator = DenseLinearOperatorData(info=info, mat=matrix_wp)
+        operator = DenseOperator(info=info, mat=matrix_wp)
         solver = LLTBlockedRCMSolver(operator=operator, block_size=4, device=self.default_device)
 
         # Warm kernel modules, then invalidate the cached permutation before capture.
@@ -320,7 +320,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
                 rhs_wp = wp.array(np.tile(rhs, batch_size), dtype=wp.float32, device=self.default_device)
                 result_wp = wp.zeros(n * batch_size, dtype=wp.float32, device=self.default_device)
                 solver = LLTBlockedRCMSolver(
-                    operator=DenseLinearOperatorData(info=info, mat=matrix_wp),
+                    operator=DenseOperator(info=info, mat=matrix_wp),
                     block_size=32,
                     reuse_permutation=True,
                     parallel_factorization=True,
@@ -398,7 +398,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         info = LinearOperatorInfo()
         info.finalize(dimensions=[n], dtype=wp.float32, device=device)
         solver = LLTBlockedRCMSolver(
-            operator=DenseLinearOperatorData(info=info, mat=matrix_wp),
+            operator=DenseOperator(info=info, mat=matrix_wp),
             block_size=4,
             capacity_stride=True,
             device=device,
@@ -466,7 +466,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         rhs_wp = wp.array(rhs, dtype=wp.float32, device=self.default_device)
         result_wp = wp.zeros(n, dtype=wp.float32, device=self.default_device)
         solver = LLTBlockedRCMSolver(
-            operator=DenseLinearOperatorData(info=info, mat=matrix_wp),
+            operator=DenseOperator(info=info, mat=matrix_wp),
             block_size=64,
             solve_block_dim=32,
             device=self.default_device,
@@ -515,7 +515,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug(
             "operator.mat (%s):\n%s\n",
@@ -633,7 +633,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug(
             "operator.mat (%s):\n%s\n",
@@ -749,7 +749,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug("operator.mat shape:\n%s\n", operator.mat.shape)
 
@@ -868,7 +868,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug("operator.mat shape:\n%s\n", operator.mat.shape)
 

@@ -11,7 +11,6 @@ import warp as wp
 
 import newton
 from newton._src.solvers.kamino._src.linalg.core import (
-    DenseRectangularMultiLinearInfo,
     LinearOperatorInfo,
     dense_matrix_layout,
     make_dtype_tolerance,
@@ -60,15 +59,12 @@ class TestLinAlgCorePrefixOffsets(NewtonTestCase):
         """Check matrix row shapes and vector offset overflow."""
         for sizes, shape in (([], (0, 0)), ([0], (1, 0)), ([4, 9, 4], (3, 32)), ([2**28] * 8, (8, 2**28))):
             self.assertEqual(dense_matrix_layout(sizes), shape)
-        for info_type, dims in (
-            (DenseRectangularMultiLinearInfo, [(46341, 46341), (1, 1)]),
-            (LinearOperatorInfo, [46341, 1]),
-        ):
-            info = info_type()
-            info.finalize(dimensions=dims, itype=wp.int32)
-            self.assertEqual(info.matrix_shape[0], 2)
-            with self.assertRaisesRegex(OverflowError, "Total block size .* does not fit"):
-                info_type().finalize(dimensions=dims, itype=wp.int16)
+        dims = [46341, 1]
+        info = LinearOperatorInfo()
+        info.finalize(dimensions=dims, itype=wp.int32)
+        self.assertEqual(info.matrix_shape[0], 2)
+        with self.assertRaisesRegex(OverflowError, "Total block size .* does not fit"):
+            LinearOperatorInfo().finalize(dimensions=dims, itype=wp.int16)
 
 
 class TestLinAlgCoreMakeTolerance(NewtonTestCase):
@@ -127,104 +123,7 @@ class TestLinAlgCoreMakeTolerance(NewtonTestCase):
         self.assertAlmostEqual(tol, wp.float32(np.finfo(np.float32).eps), places=7)
 
 
-class TestLinAlgCoreDenseMultiLinearRectangularInfo(NewtonTestCase):
-    def setUp(self):
-        # Configs
-        if not test_context.setup_done:
-            setup_tests(clear_cache=False)
-        self.seed = 42
-        self.default_device = wp.get_device(test_context.device)
-        self.verbose = test_context.verbose  # Set to True for verbose output
-
-        setup_test_output(self, verbose=self.verbose)
-
-    def test_00_make_single_rectangular_default(self):
-        dims = (3, 4)
-        info = DenseRectangularMultiLinearInfo()
-        info.finalize(dimensions=dims)
-        logger.debug("info:\n%s", info)
-        logger.debug("info.maxdim: %s", info.maxdim)
-        logger.debug("info.dim: %s", info.dim)
-        logger.debug("info.rvio: %s", info.rvio)
-        logger.debug("info.ivio: %s", info.ivio)
-        self.assertEqual(info.num_blocks, 1)
-        self.assertEqual(info.dimensions[0], dims)
-        self.assertEqual(info.max_dimensions, dims)
-        self.assertEqual(info.total_mat_size, dims[0] * dims[1])
-        self.assertEqual(info.total_rhs_size, dims[0])
-        self.assertEqual(info.total_inp_size, dims[1])
-        self.assertEqual(info.dtype, wp.float32)
-        self.assertEqual(info.itype, wp.int32)
-        self.assertEqual(info.maxdim.shape, (1,))
-        self.assertEqual(info.dim.shape, (1,))
-        self.assertEqual(info.rvio.shape, (1,))
-        self.assertEqual(info.ivio.shape, (1,))
-        self.assertEqual(info.maxdim.numpy()[0][0], 3)
-        self.assertEqual(info.maxdim.numpy()[0][1], 4)
-        self.assertEqual(info.dim.numpy()[0][0], 3)
-        self.assertEqual(info.dim.numpy()[0][1], 4)
-        self.assertEqual(info.rvio.numpy()[0], 0)
-        self.assertEqual(info.ivio.numpy()[0], 0)
-
-    def test_01_make_single_rectangular_wp_float64_int64(self):
-        dims = (3, 4)
-        info = DenseRectangularMultiLinearInfo()
-        info.finalize(dimensions=dims, dtype=wp.float64, itype=wp.int64)
-        logger.debug("info:\n%s", info)
-        logger.debug("info.maxdim: %s", info.maxdim)
-        logger.debug("info.dim: %s", info.dim)
-        logger.debug("info.rvio: %s", info.rvio)
-        logger.debug("info.ivio: %s", info.ivio)
-        self.assertEqual(info.num_blocks, 1)
-        self.assertEqual(info.dimensions[0], dims)
-        self.assertEqual(info.max_dimensions, dims)
-        self.assertEqual(info.total_mat_size, dims[0] * dims[1])
-        self.assertEqual(info.total_rhs_size, dims[0])
-        self.assertEqual(info.total_inp_size, dims[1])
-        self.assertEqual(info.dtype, wp.float64)
-        self.assertEqual(info.itype, wp.int64)
-        self.assertEqual(info.maxdim.shape, (1,))
-        self.assertEqual(info.dim.shape, (1,))
-        self.assertEqual(info.rvio.shape, (1,))
-        self.assertEqual(info.ivio.shape, (1,))
-        self.assertEqual(info.maxdim.numpy()[0][0], 3)
-        self.assertEqual(info.maxdim.numpy()[0][1], 4)
-        self.assertEqual(info.dim.numpy()[0][0], 3)
-        self.assertEqual(info.dim.numpy()[0][1], 4)
-        self.assertEqual(info.rvio.numpy()[0], 0)
-        self.assertEqual(info.ivio.numpy()[0], 0)
-
-    def test_02_make_multiple_rectangular(self):
-        dims = [(3, 4), (2, 5), (4, 3)]
-        info = DenseRectangularMultiLinearInfo()
-        info.finalize(dimensions=dims)
-        logger.debug("info:\n%s", info)
-        logger.debug("info.maxdim: %s", info.maxdim)
-        logger.debug("info.dim: %s", info.dim)
-        logger.debug("info.rvio: %s", info.rvio)
-        logger.debug("info.ivio: %s", info.ivio)
-        self.assertEqual(info.num_blocks, len(dims))
-        self.assertEqual(info.dimensions, dims)
-        self.assertEqual(info.max_dimensions, (4, 5))
-        self.assertEqual(info.total_mat_size, sum(m * n for m, n in dims))
-        self.assertEqual(info.total_rhs_size, sum(m for m, _ in dims))
-        self.assertEqual(info.total_inp_size, sum(n for _, n in dims))
-        self.assertEqual(info.dtype, wp.float32)
-        self.assertEqual(info.itype, wp.int32)
-        self.assertEqual(info.maxdim.shape, (len(dims),))
-        self.assertEqual(info.dim.shape, (len(dims),))
-        self.assertEqual(info.rvio.shape, (len(dims),))
-        self.assertEqual(info.ivio.shape, (len(dims),))
-        for i, (m, n) in enumerate(dims):
-            self.assertEqual(info.maxdim.numpy()[i][0], m)
-            self.assertEqual(info.maxdim.numpy()[i][1], n)
-            self.assertEqual(info.dim.numpy()[i][0], m)
-            self.assertEqual(info.dim.numpy()[i][1], n)
-            self.assertEqual(info.rvio.numpy()[i], sum(d[0] for d in dims[:i]))
-            self.assertEqual(info.ivio.numpy()[i], sum(d[1] for d in dims[:i]))
-
-
-class TestLinAlgCoreDenseMultiLinearSquareInfo(NewtonTestCase):
+class TestLinAlgCoreLinearOperatorInfo(NewtonTestCase):
     def setUp(self):
         # Configs
         if not test_context.setup_done:
@@ -305,26 +204,21 @@ class TestLinAlgCoreDenseMultiLinearSquareInfo(NewtonTestCase):
     def test_03_reject_strided_arrays(self):
         """Reject arrays whose elements are not adjacent along the last dimension."""
         dims = [4, 3]
-        for info_type, finalize_dims in (
-            (LinearOperatorInfo, dims),
-            (DenseRectangularMultiLinearInfo, [(n, n) for n in dims]),
-        ):
-            with self.subTest(info_type=info_type.__name__):
-                info = info_type()
-                info.finalize(dimensions=finalize_dims, device=self.default_device)
-                rows, cols = info.matrix_shape
-                matrix = wp.zeros((rows + 1, 2 * cols), dtype=wp.float32, device=self.default_device)
-                vector = wp.zeros(2 * sum(dims), dtype=wp.float32, device=self.default_device)
+        info = LinearOperatorInfo()
+        info.finalize(dimensions=dims, device=self.default_device)
+        rows, cols = info.matrix_shape
+        matrix = wp.zeros((rows + 1, 2 * cols), dtype=wp.float32, device=self.default_device)
+        vector = wp.zeros(2 * sum(dims), dtype=wp.float32, device=self.default_device)
 
-                # Views with a larger row stride remain compatible.
-                self.assertTrue(info.is_matrix_compatible(matrix[:, :cols]))
-                self.assertTrue(info.is_rhs_compatible(vector[: sum(dims)]))
-                self.assertTrue(info.is_input_compatible(vector[: sum(dims)]))
+        # Views with a larger row stride remain compatible.
+        self.assertTrue(info.is_matrix_compatible(matrix[:, :cols]))
+        self.assertTrue(info.is_rhs_compatible(vector[: sum(dims)]))
+        self.assertTrue(info.is_input_compatible(vector[: sum(dims)]))
 
-                # Strided views would be misread by raw-pointer block views.
-                self.assertFalse(info.is_matrix_compatible(matrix[:, ::2]))
-                self.assertFalse(info.is_rhs_compatible(vector[::2]))
-                self.assertFalse(info.is_input_compatible(vector[::2]))
+        # Strided views would be misread by raw-pointer block views.
+        self.assertFalse(info.is_matrix_compatible(matrix[:, ::2]))
+        self.assertFalse(info.is_rhs_compatible(vector[::2]))
+        self.assertFalse(info.is_input_compatible(vector[::2]))
 
 
 ###

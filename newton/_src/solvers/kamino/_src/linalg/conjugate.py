@@ -14,10 +14,7 @@ from typing import Any, Generic
 
 import warp as wp
 
-from . import blas
-from .core import DenseLinearOperatorData
-from .sparse_matrix import BlockSparseMatrices
-from .sparse_operator import BlockSparseLinearOperators
+from .operator import LinearOperator
 from .types import IndexType, ScalarType
 
 # No need to auto-generate adjoint code for linear solvers
@@ -29,171 +26,10 @@ wp.set_module_options(
 
 
 __all__ = [
-    "BatchedLinearOperator",
     "CGSolver",
     "CRSolver",
     "make_jacobi_preconditioner",
 ]
-
-
-class BatchedLinearOperator(Generic[ScalarType, IndexType]):
-    """Linear operator for batched matrix-vector products.
-
-    Supports dense, diagonal, and block-sparse matrices.
-    Use class methods to create instances.
-    """
-
-    def __init__(
-        self,
-        gemv_fn: Callable,
-        n_worlds: int,
-        max_dim: int,
-        active_dims: wp.array[IndexType],
-        device: wp.Device,
-        dtype: type[ScalarType],
-        matvec_fn: Callable | None = None,
-        vio: wp.array[IndexType] | None = None,
-        total_vec_size: int = 0,
-    ):
-        self._gemv_fn = gemv_fn
-        self.n_worlds = n_worlds
-        self.max_dim = max_dim
-        self.active_dims = active_dims
-        self.device = device
-        self.dtype = dtype
-        self._matvec_fn = matvec_fn
-        self.vio = vio
-        self.total_vec_size = total_vec_size
-
-    @classmethod
-    def from_dense(
-        cls, operator: DenseLinearOperatorData[ScalarType, IndexType]
-    ) -> BatchedLinearOperator[ScalarType, IndexType]:
-        """Create operator from dense matrix data."""
-        info = operator.info
-        n_worlds = info.num_blocks
-        max_dim = info.max_dimension
-        A_mat = operator.mat
-        active_dims = info.dim
-        vio = info.vio
-
-        def gemv_fn(x, y, world_active, alpha, beta):
-            blas.dense_gemv(A_mat, x, y, active_dims, world_active, alpha, beta, max_dim, vio)
-
-        return cls(
-            gemv_fn,
-            n_worlds,
-            max_dim,
-            active_dims,
-            info.device,
-            info.dtype,
-            vio=vio,
-            total_vec_size=info.total_vec_size,
-        )
-
-    @classmethod
-    def from_diagonal(
-        cls,
-        D: wp.array[ScalarType],
-        active_dims: wp.array[IndexType],
-        vio: wp.array[IndexType],
-        max_dim: int,
-    ) -> BatchedLinearOperator[ScalarType, IndexType]:
-        """Create operator from diagonal matrix (flat 1D storage)."""
-        n_worlds = active_dims.shape[0]
-
-        def gemv_fn(x, y, world_active, alpha, beta):
-            blas.diag_gemv(D, x, y, active_dims, world_active, vio, alpha, beta, max_dim)
-
-        return cls(gemv_fn, n_worlds, max_dim, active_dims, D.device, D.dtype, vio=vio, total_vec_size=D.shape[0])
-
-    @classmethod
-    def from_block_sparse(
-        cls,
-        A: BlockSparseMatrices[ScalarType, IndexType, Any],
-        active_dims: wp.array[IndexType],
-    ) -> BatchedLinearOperator[ScalarType, IndexType]:
-        """Create operator from block-sparse matrix.
-
-        The block-sparse matrix uses its own ``row_start``/``col_start`` offsets
-        for flat-array indexing, so x and y must be flat 1D arrays compatible
-        with those offsets.
-
-        Args:
-            A: Block-sparse matrices container.
-            active_dims: 1D int array with active row dimension per matrix.
-        """
-        max_rows, _max_cols = A.max_of_max_dims
-        n_worlds = A.num_matrices
-
-        total_vec_size = A.sum_of_max_dims[0]
-
-        def gemv_fn(x, y, world_active, alpha, beta):
-            blas.block_sparse_gemv(A, x, y, alpha, beta, world_active)
-
-        def matvec_fn(x, y, world_active):
-            blas.block_sparse_matvec(A, x, y, world_active)
-
-        dtype = A.nzb_dtype.dtype if A.nzb_dtype is not None else None
-        return cls(
-            gemv_fn,
-            n_worlds,
-            max_rows,
-            active_dims,
-            A.device,
-            dtype,
-            matvec_fn=matvec_fn,
-            vio=A.row_start,
-            total_vec_size=total_vec_size,
-        )
-
-    @classmethod
-    def from_block_sparse_operator(
-        cls, A: BlockSparseLinearOperators[ScalarType, IndexType]
-    ) -> BatchedLinearOperator[ScalarType, IndexType]:
-        """Create operator from block-sparse operator.
-
-        Args:
-            A: Block-sparse matrices operator.
-        """
-        max_rows, _max_cols = A.max_of_max_dims
-        n_worlds = A.num_matrices
-
-        total_vec_size = A.bsm.sum_of_max_dims[0]
-
-        def gemv_fn(x, y, world_active, alpha, beta):
-            A.gemv(x, y, world_active, alpha, beta)
-
-        def matvec_fn(x, y, world_active):
-            A.matvec(x, y, world_active)
-
-        return cls(
-            gemv_fn,
-            n_worlds,
-            max_rows,
-            A.active_cols,
-            A.device,
-            A.dtype,
-            matvec_fn=matvec_fn,
-            vio=A.bsm.row_start,
-            total_vec_size=total_vec_size,
-        )
-
-    def gemv(
-        self,
-        x: wp.array[ScalarType],
-        y: wp.array[ScalarType],
-        world_active: wp.array[wp.bool],
-        alpha: float,
-        beta: float,
-    ):
-        """Compute y = alpha * A @ x + beta * y."""
-        self._gemv_fn(x, y, world_active, alpha, beta)
-
-    def matvec(self, x: wp.array[ScalarType], y: wp.array[ScalarType], world_active: wp.array[wp.bool]):
-        if self._matvec_fn is not None:
-            return self._matvec_fn(x, y, world_active)
-        return self._gemv_fn(x, y, world_active, 1.0, 0.0)
 
 
 # Implementations
@@ -561,7 +397,7 @@ class ConjugateSolver(Generic[ScalarType, IndexType]):
 
     Args:
         A: Linear operator representing the system matrix.
-        active_dims: Active dimension per world. If None, uses A.active_dims.
+        active_dims: Active dimension per world. If None, uses A.info.dim.
         world_active: Per-world mask indicating which worlds are active (`True`) or inactive (`False`).
         atol: Absolute tolerance for convergence. Scalar or per-world array.
         rtol: Relative tolerance for convergence. Scalar or per-world array.
@@ -574,43 +410,40 @@ class ConjugateSolver(Generic[ScalarType, IndexType]):
 
     def __init__(
         self,
-        A: BatchedLinearOperator[ScalarType, IndexType],
+        A: LinearOperator[ScalarType, IndexType],
         active_dims: wp.array[IndexType] | None = None,
         world_active: wp.array[wp.bool] | None = None,
         atol: float | wp.array[ScalarType] | None = None,
         rtol: float | wp.array[ScalarType] | None = None,
         maxiter: wp.array[wp.int32] | None = None,
-        Mi: BatchedLinearOperator[ScalarType, IndexType] | None = None,
+        Mi: LinearOperator[ScalarType, IndexType] | None = None,
         callback: Callable | None = None,
         use_graph: bool = True,
         use_graph_conditionals: bool = True,
         loop_granularity: int = 1,
     ):
-        if not isinstance(A, BatchedLinearOperator):
-            raise ValueError("A must be a BatchedLinearOperator")
-        if Mi is not None and not isinstance(Mi, BatchedLinearOperator):
-            raise ValueError("Mi must be a BatchedLinearOperator or None")
-        if A.vio is None:
-            raise ValueError("BatchedLinearOperator must have vio set (vector index offsets per world).")
-        if A.total_vec_size < 0:
-            raise ValueError("BatchedLinearOperator must have total_vec_size >= 0.")
-        if Mi is not None and Mi.total_vec_size != A.total_vec_size:
+        if not isinstance(A, LinearOperator):
+            raise ValueError("A must be a LinearOperator")
+        if Mi is not None and not isinstance(Mi, LinearOperator):
+            raise ValueError("Mi must be a LinearOperator or None")
+        info = A.info
+        if Mi is not None and Mi.info.total_vec_size != info.total_vec_size:
             raise ValueError(
-                f"Preconditioner total_vec_size ({Mi.total_vec_size}) must match "
-                f"operator total_vec_size ({A.total_vec_size})."
+                f"Preconditioner total_vec_size ({Mi.info.total_vec_size}) must match "
+                f"operator total_vec_size ({info.total_vec_size})."
             )
         if loop_granularity <= 0:
             raise ValueError("`loop_granularity` must be strictly positive value (i.e. must be >= 1).")
 
-        self.scalar_type = A.dtype
-        self.n_worlds = A.n_worlds
-        self.maxdims = A.max_dim
-        self.total_vec_size = A.total_vec_size
-        self.vio = A.vio
+        self.scalar_type = info.dtype
+        self.n_worlds = info.num_blocks
+        self.maxdims = info.max_dimension
+        self.total_vec_size = info.total_vec_size
+        self.vio = info.vio
         self.A = A
         self.Mi = Mi
-        self.device = A.device
-        self.active_dims = active_dims if active_dims is not None else A.active_dims
+        self.device = info.device
+        self.active_dims = active_dims if active_dims is not None else info.dim
         self.use_graph_conditionals = use_graph_conditionals
 
         self.world_active = world_active

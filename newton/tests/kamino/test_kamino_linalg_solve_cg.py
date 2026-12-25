@@ -10,13 +10,17 @@ import numpy as np
 import warp as wp
 
 import newton
+from newton._src.solvers.kamino._src.linalg import (
+    BlockSparseOperator,
+    DenseOperator,
+    DiagonalOperator,
+    LinearOperatorInfo,
+)
 from newton._src.solvers.kamino._src.linalg.conjugate import (
-    BatchedLinearOperator,
     CGSolver,
     CRSolver,
     make_jacobi_preconditioner,
 )
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.linear import ConjugateGradientSolver, ConjugateResidualSolver
 from newton._src.solvers.kamino._src.linalg.sparse_matrix import (
     BlockDType,
@@ -58,8 +62,7 @@ class TestLinalgConjugate(NewtonTestCase):
         info = LinearOperatorInfo()
         info.finalize(dimensions=problem.maxdims, dtype=wp.float32, device=device)
         info.dim = problem.dim_wp  # Override with actual active dimensions
-        operator = DenseLinearOperatorData(info=info, mat=problem.A_wp)
-        A = BatchedLinearOperator.from_dense(operator)
+        A = DenseOperator(info=info, mat=problem.A_wp)
 
         # b and x are flat 1D arrays
         b_wp = problem.b_wp
@@ -161,8 +164,7 @@ class TestLinalgConjugate(NewtonTestCase):
         info = LinearOperatorInfo()
         info.finalize(dimensions=problem.maxdims, dtype=wp.float32, device=device)
         info.dim = problem.dim_wp
-        operator = DenseLinearOperatorData(info=info, mat=problem.A_wp)
-        A = BatchedLinearOperator.from_dense(operator)
+        A = DenseOperator(info=info, mat=problem.A_wp)
 
         world_active = wp.full(n_worlds, True, dtype=wp.bool, device=device)
         maxdim = max(problem.maxdims)
@@ -288,8 +290,8 @@ class TestLinalgConjugate(NewtonTestCase):
         A_wp = wp.array(make_dense_matrix_storage(info, A_padded_list), dtype=wp.float32, device=device)
         active_dims = wp.array(dims, dtype=wp.int32, device=device)
         info.dim = active_dims
-        dense_op = BatchedLinearOperator.from_dense(DenseLinearOperatorData(info=info, mat=A_wp))
-        sparse_op = BatchedLinearOperator.from_block_sparse(bsm, active_dims)
+        dense_op = DenseOperator(info=info, mat=A_wp)
+        sparse_op = BlockSparseOperator(info, bsm)
 
         # Prepare RHS as flat 1D array with vio-based offsets
         vio_np = info.vio.numpy()
@@ -393,8 +395,9 @@ class TestLinalgConjugate(NewtonTestCase):
         bsm.nzb_coords.assign(np.array(coords, dtype=np.int32))
         bsm.assign([A])
 
-        active_dims = wp.array([dim], dtype=wp.int32, device=device)
-        return BatchedLinearOperator.from_block_sparse(bsm, active_dims)
+        info = LinearOperatorInfo()
+        info.finalize(dimensions=[dim], dtype=wp.float32, device=device)
+        return BlockSparseOperator(info, bsm)
 
     def test_sparse_cg_solve_simple(self):
         """Test CG solve with sparse operator on a 16x16 system with 4x4 blocks."""
@@ -455,8 +458,7 @@ class TestLinalgConjugate(NewtonTestCase):
         info = LinearOperatorInfo()
         info.finalize(dimensions=problem.maxdims, dtype=wp.float32, device=device)
         info.dim = problem.dim_wp  # Override with actual active dimensions
-        operator = DenseLinearOperatorData(info=info, mat=problem.A_wp)
-        A = BatchedLinearOperator.from_dense(operator)
+        A = DenseOperator(info=info, mat=problem.A_wp)
 
         # b and x are flat 1D arrays
         b = problem.b_wp
@@ -535,8 +537,7 @@ class TestLinalgConjugate(NewtonTestCase):
         info = LinearOperatorInfo()
         info.finalize(dimensions=problem.maxdims, dtype=wp.float32, device=device)
         info.dim = problem.dim_wp
-        operator = DenseLinearOperatorData(info=info, mat=problem.A_wp)
-        A = BatchedLinearOperator.from_dense(operator)
+        A = DenseOperator(info=info, mat=problem.A_wp)
 
         # Build Jacobi preconditioner
         maxdim = max(problem.maxdims)
@@ -548,7 +549,7 @@ class TestLinalgConjugate(NewtonTestCase):
             outputs=[jacobi_diag],
             device=device,
         )
-        Mi = BatchedLinearOperator.from_diagonal(jacobi_diag, A.active_dims, A.vio, maxdim)
+        Mi = DiagonalOperator(info, jacobi_diag)
 
         # b and x are flat 1D arrays
         b = problem.b_wp
@@ -616,7 +617,7 @@ class TestLinalgConjugate(NewtonTestCase):
 
         A_wp = wp.array(make_dense_matrix_storage(info, A_list), dtype=wp.float32, device=device)
 
-        dense_op = DenseLinearOperatorData(info=info, mat=A_wp)
+        dense_op = DenseOperator(info=info, mat=A_wp)
 
         # Pack b and x as flat 1D arrays at vio offsets
         b_flat = np.zeros(info.total_vec_size, dtype=np.float32)

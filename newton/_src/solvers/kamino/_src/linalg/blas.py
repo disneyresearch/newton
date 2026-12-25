@@ -20,6 +20,7 @@ __all__ = [
     "block_sparse_matvec",
     "block_sparse_transpose_gemv",
     "block_sparse_transpose_matvec",
+    "dense_diagonal",
     "dense_gemv",
     "diag_gemv",
     "zero_dense_blocks",
@@ -870,6 +871,20 @@ def _diag_gemv_kernel(
 
 
 @wp.kernel
+def _dense_diagonal_kernel(
+    A_storage: wp.array2d[wp.float32],
+    active_dims: wp.array[wp.int32],
+    vio: wp.array[wp.int32],
+    diag: wp.array[wp.float32],
+):
+    """Extracts the diagonal of each world's matrix, whose row stride is its active dimension."""
+    world, row = wp.tid()
+    dim = active_dims[world]
+    if row < dim:
+        diag[vio[world] + row] = A_storage[world, row * dim + row]
+
+
+@wp.kernel
 def _dense_gemv_kernel(
     x: wp.array[wp.float32],
     y: wp.array[wp.float32],
@@ -1165,6 +1180,32 @@ def diag_gemv(
         dim=(n_worlds, max_dim),
         inputs=[x, y, D, active_dims, world_active, vio, dtype(alpha), dtype(beta)],
         device=x.device,
+    )
+
+
+def dense_diagonal(
+    A: wp.array2d[wp.float32],
+    diag: wp.array[wp.float32],
+    active_dims: wp.array[wp.int32],
+    vio: wp.array[wp.int32],
+    max_dim: int,
+):
+    """
+    Launch kernel extracting the diagonal of dense matrices. Inactive rows of ``diag`` are left unchanged.
+
+    Args:
+        A: Dense matrices, one per row, packed with the active dimension as row stride.
+        diag: Output diagonal entries, flat 1D.
+        active_dims: Active dimension per world.
+        vio: Vector index offsets per world.
+        max_dim: Maximum dimension over all worlds (for launch grid).
+    """
+    wp.launch(
+        _dense_diagonal_kernel,
+        dim=(active_dims.shape[0], max_dim),
+        inputs=[A, active_dims, vio],
+        outputs=[diag],
+        device=A.device,
     )
 
 

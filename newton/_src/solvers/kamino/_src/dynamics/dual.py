@@ -2140,7 +2140,7 @@ class DualProblem:
         Builds the diagonal preconditioner 'P' according to the current Delassus operator.
         """
         if self._sparse:
-            self._delassus.diagonal(self._data.P)
+            self._delassus.physical_diagonal(self._data.P)
             wp.launch(
                 _build_dual_preconditioner_all_constraints_sparse,
                 dim=(self._size.num_worlds, self._size.max_of_max_total_cts),

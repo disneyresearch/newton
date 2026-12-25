@@ -82,7 +82,7 @@ from ..geometry.contacts import ContactsKamino
 from ..kinematics.constraints import get_max_constraints_per_world
 from ..kinematics.jacobians import ColMajorSparseConstraintJacobians, DenseSystemJacobians, SparseSystemJacobians
 from ..kinematics.limits import LimitsKamino
-from ..linalg import DenseLinearOperatorData, LinearOperatorInfo, LinearSolverType
+from ..linalg import DenseOperator, LinearOperator, LinearOperatorInfo, LinearSolverType
 from ..linalg.blas import (
     _make_masked_zero_kernel_1d,
     block_sparse_gemv,
@@ -93,7 +93,6 @@ from ..linalg.blas import (
 from ..linalg.core import dense_matrix_layout, validate_dense_matrix_shape
 from ..linalg.linear import IterativeSolver
 from ..linalg.sparse_matrix import BlockDType, BlockSparseMatrices
-from ..linalg.sparse_operator import BlockSparseLinearOperators
 
 ###
 # Module interface
@@ -1298,7 +1297,7 @@ class DelassusOperator:
         self._size: SizeKamino | None = None
 
         # Initialize the Delassus data container
-        self._operator: DenseLinearOperatorData[wp.float32, wp.int32] | None = None
+        self._operator: DenseOperator[wp.float32, wp.int32] | None = None
 
         # Declare the optional Cholesky factorization
         self._solver: LinearSolverType | None = None
@@ -1338,7 +1337,7 @@ class DelassusOperator:
         return self._model_maxsize
 
     @property
-    def operator(self) -> DenseLinearOperatorData[wp.float32, wp.int32]:
+    def operator(self) -> DenseOperator[wp.float32, wp.int32]:
         """
         Returns the Delassus operator and its per-world matrix storage.
         """
@@ -1434,9 +1433,10 @@ class DelassusOperator:
         self._device = model.device
 
         # Construct the Delassus operator data structure
-        self._operator = DenseLinearOperatorData[wp.float32, wp.int32]()
-        self._operator.info = LinearOperatorInfo[wp.float32, wp.int32]()
-        self._operator.mat = wp.zeros(shape=matrix_shape, dtype=wp.float32, device=self._device)
+        self._operator = DenseOperator(
+            info=LinearOperatorInfo[wp.float32, wp.int32](),
+            mat=wp.zeros(shape=matrix_shape, dtype=wp.float32, device=self._device),
+        )
         if (model.info is not None) and (data.info is not None):
             self._operator.info.assign(
                 maxdim=model.info.max_total_cts,
@@ -1848,7 +1848,7 @@ def _raw_dynamic_transpose(
         wp.atomic_add(output, column + component, value[component])
 
 
-class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float32, wp.int32]):
+class BlockSparseMatrixFreeDelassusOperator(LinearOperator[wp.float32, wp.int32]):
     """
     A matrix-free Delassus operator for representing and operating on multiple independent sparse
     linear systems.
@@ -1941,14 +1941,11 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
             solver_kwargs: Additional keyword arguments to pass to the solver constructor.
             deterministic: Execution mode for this operator's sparse products.
         """
-        super().__init__()
         self._product_mode = deterministic
-        if deterministic != wp.DeterministicMode.NOT_GUARANTEED:
-            self.Ax_op = functools.partial(block_sparse_matvec, deterministic=deterministic)
-            self.ATy_op = functools.partial(block_sparse_transpose_matvec, deterministic=deterministic)
-            self.gemv_op = functools.partial(block_sparse_gemv, deterministic=deterministic)
 
-        # self.bsm represents the constraint Jacobian
+        # Constraint Jacobian ``P @ J @ M^-1``, not allocated for solvers that read the raw Jacobian
+        self.bsm: BlockSparseMatrices[wp.float32, wp.int32, vec6f] | None = None
+
         self._model: ModelKamino | None = None
         self._data: DataKamino | None = None
         self._limits: LimitsKamino | None = None
@@ -1960,7 +1957,6 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         self._jacobians: SparseSystemJacobians | None = None
 
         # Problem info object
-        # TODO: Create more general info object independent of dense matrix representation
         self._info: LinearOperatorInfo[wp.float32, wp.int32] | None = None
 
         # Declare the device cache
@@ -2000,7 +1996,7 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         # Decoupling of joint friction and effort rows from joint dynamics rows (see `set_joint_decoupling`)
         self._joint_decoupling: DynamicJointDecoupling | None = None
         # Whether `_jacobian_diag` holds the body-space diagonal of the current Jacobian, so that
-        # the next call of `diagonal` can reuse it instead of computing it again
+        # the next call of `physical_diagonal` can reuse it instead of computing it again
         self._jacobian_diag_is_current: bool = False
         # Row scale of the Jacobian copies, i.e. the preconditioner with the decoupled friction and
         # effort rows scaled by their body share, and the body-space diagonal used to compute it
@@ -2099,9 +2095,6 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
                 itype=wp.int32,
                 device=self._device,
             )
-
-        self._active_rows = self._data.info.num_total_cts
-        self._active_cols = self._data.info.num_total_cts
 
         # Initialize temporary memory
         self._vec_temp_body_space = wp.empty(
@@ -2203,7 +2196,7 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         and writes it to ``inv_m_j``, ``dq_b_j``, ``inv_m_a`` and ``dq_b_a`` of the joints data.
 
         Must be called after each update of the joint kinematics, Jacobians or body inertias, and
-        before the products or :meth:`diagonal` of the operator, which otherwise use the compliance
+        before the products or :meth:`physical_diagonal` of the operator, which otherwise use the compliance
         of the previous call. :meth:`DualProblem.build` calls it.
         """
         if self._jacobian_velocity is None:
@@ -2285,7 +2278,7 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         """Computes the body-space diagonal of the current Jacobian into ``_jacobian_diag``."""
         self._jacobian_diag.zero_()
         self._compute_jacobian_diagonal(self._jacobian_diag)
-        # The dual problem builds its preconditioner from `diagonal` right after this update
+        # The dual problem builds its preconditioner from `physical_diagonal` right after this update
         self._jacobian_diag_is_current = True
 
     def update_decoupled_coupled_rows(self) -> tuple[wp.array2d[wp.int32], wp.array2d[wp.float32]] | None:
@@ -2614,7 +2607,7 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
             device=self._device,
         )
 
-    def diagonal(self, diag: wp.array[wp.float32]):
+    def physical_diagonal(self, diag: wp.array[wp.float32]):
         """Stores the diagonal of the Delassus matrix in the given array.
 
         Note:
@@ -2940,14 +2933,14 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         world_mask: wp.array[wp.bool],
     ) -> None:
         """Apply the current transposed constraint Jacobian to a vector."""
-        if self.ATy_op is None or self._transpose_op_matrix is None:
+        if self._transpose_op_matrix is None:
             raise RuntimeError("Sparse Delassus transpose operator has not been assigned.")
         if self._needs_update:
             self.update()
         if self._use_raw_transpose:
             self._apply_raw_jacobian_transpose(x, y, world_mask)
         else:
-            self.ATy_op(self._transpose_op_matrix, x, y, world_mask)
+            block_sparse_transpose_matvec(self._transpose_op_matrix, x, y, world_mask, deterministic=self._product_mode)
 
     def matvec(self, x: wp.array[wp.float32], y: wp.array[wp.float32], world_mask: wp.array[wp.bool]):
         """
@@ -2955,10 +2948,6 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         preconditioning if configured.
         """
         self._require_assembled("matvec")
-        if self.Ax_op is None:
-            raise RuntimeError("No `A@x` operator has been assigned.")
-        if self.ATy_op is None:
-            raise RuntimeError("No `A^T@y` operator has been assigned.")
 
         # Update if data has changed
         if self._needs_update:
@@ -2974,7 +2963,7 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         coupled_rows = self._joint_decoupling is not None
         if self._eta is None and self._combined_regularization is None:
             # Compute second Jacobian matrix-vector product: y <- (P @ J @ M^-1) @ v
-            self.Ax_op(self.bsm, v, y, world_mask)
+            block_sparse_matvec(self.bsm, v, y, world_mask, deterministic=self._product_mode)
         else:
             y.zero_()
             # Compute y <- (P @ J @ M^-1) @ v + diag(eta) @ x
@@ -2999,19 +2988,6 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
                 device=self.device,
             )
 
-    def matvec_transpose(self, y: wp.array[wp.float32], x: wp.array[wp.float32], world_mask: wp.array[wp.bool]):
-        """
-        Performs the sparse matrix-transpose-vector product `x = D^T @ y`.
-
-        Note:
-            Since the Delassus matrix is symmetric, this is equivalent to `matvec`.
-        """
-        # Update if data has changed
-        if self._needs_update:
-            self.update()
-
-        self.matvec(x, y, world_mask)
-
     def gemv(
         self,
         x: wp.array[wp.float32],
@@ -3025,10 +3001,6 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         applying regularization and preconditioning if configured.
         """
         self._require_assembled("gemv")
-        if self.gemv_op is None:
-            raise RuntimeError("No BLAS-like `GEMV` operator has been assigned.")
-        if self.ATy_op is None:
-            raise RuntimeError("No `A^T@y` operator has been assigned.")
 
         # Update if data has changed
         if self._needs_update:
@@ -3045,7 +3017,7 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         if self._eta is None and self._combined_regularization is None:
             # Compute second Jacobian matrix-vector product as general matrix-vector product:
             #   y <- alpha * (P @ J @ M^-1) @ v + beta * y
-            self.gemv_op(self.bsm, v, y, alpha, beta, world_mask)
+            block_sparse_gemv(self.bsm, v, y, alpha, beta, world_mask, deterministic=self._product_mode)
         else:
             # Scale y <- beta * y
             wp.launch(
@@ -3076,24 +3048,3 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
                 ],
                 device=self.device,
             )
-
-    def gemv_transpose(
-        self,
-        y: wp.array[wp.float32],
-        x: wp.array[wp.float32],
-        world_mask: wp.array[wp.bool],
-        alpha: float = 1.0,
-        beta: float = 0.0,
-    ):
-        """
-        Performs a BLAS-like generalized sparse matrix-transpose-vector product
-        `x = alpha * D^T @ y + beta * x`.
-
-        Note:
-            Since the Delassus matrix is symmetric, this is equivalent to `gemv` with swapped arguments.
-        """
-        # Update if data has changed
-        if self._needs_update:
-            self.update()
-
-        self.gemv(y, x, world_mask, alpha, beta)

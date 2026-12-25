@@ -23,8 +23,8 @@ from .....utils.deprecation import warn_deprecation
 from . import conjugate, factorize
 from .blas import zero_dense_blocks
 from .conjugate_fused import MAX_BLOCKS_PER_ROW, build_row_index, build_transpose_index, make_fused_cr_kernel
-from .core import DenseLinearOperatorData, LinearOperatorInfo, make_dtype_tolerance, validate_dense_matrix_shape
-from .sparse_operator import BlockSparseLinearOperators
+from .core import LinearOperatorInfo, make_dtype_tolerance, validate_dense_matrix_shape
+from .operator import DenseOperator, DiagonalOperator, LinearOperator
 from .types import IndexType, ScalarType
 
 ###
@@ -48,7 +48,7 @@ __all__ = [
 ###
 
 
-def _matrix_storage_shape(A: DenseLinearOperatorData) -> tuple[int, int]:
+def _matrix_storage_shape(A: DenseOperator) -> tuple[int, int]:
     if A.mat is not None:
         return max(A.info.num_blocks, A.mat.shape[0]), max(A.info.max_dimension**2, A.mat.shape[1])
     return A.info.matrix_shape
@@ -74,7 +74,7 @@ class LinearSolver(ABC, Generic[ScalarType, IndexType]):
 
     def __init__(
         self,
-        operator: DenseLinearOperatorData[ScalarType, IndexType] | None = None,
+        operator: DenseOperator[ScalarType, IndexType] | None = None,
         atol: float | None = None,
         rtol: float | None = None,
         dtype: type[ScalarType] = wp.float32,  # type: ignore[assignment]
@@ -82,7 +82,7 @@ class LinearSolver(ABC, Generic[ScalarType, IndexType]):
         **kwargs: dict[str, Any],
     ):
         # Declare and initialize the internal reference to the matrix/operator data
-        self._operator: DenseLinearOperatorData[ScalarType, IndexType] | None = operator
+        self._operator: DenseOperator[ScalarType, IndexType] | None = operator
 
         # Override dtype if linear operator is provided
         if operator is not None:
@@ -105,7 +105,7 @@ class LinearSolver(ABC, Generic[ScalarType, IndexType]):
     ###
 
     @property
-    def operator(self) -> DenseLinearOperatorData[ScalarType, IndexType]:
+    def operator(self) -> DenseOperator[ScalarType, IndexType]:
         if self._operator is None:
             raise ValueError("No linear operator has been allocated!")
         return self._operator
@@ -131,9 +131,7 @@ class LinearSolver(ABC, Generic[ScalarType, IndexType]):
     ###
 
     @abstractmethod
-    def _allocate_impl(
-        self, operator: DenseLinearOperatorData[ScalarType, IndexType], **kwargs: dict[str, Any]
-    ) -> None:
+    def _allocate_impl(self, operator: DenseOperator[ScalarType, IndexType], **kwargs: dict[str, Any]) -> None:
         raise NotImplementedError("An allocation operation is not implemented.")
 
     @abstractmethod
@@ -156,7 +154,7 @@ class LinearSolver(ABC, Generic[ScalarType, IndexType]):
     # Public API
     ###
 
-    def finalize(self, operator: DenseLinearOperatorData[ScalarType, IndexType], **kwargs: dict[str, Any]) -> None:
+    def finalize(self, operator: DenseOperator[ScalarType, IndexType], **kwargs: dict[str, Any]) -> None:
         """
         Ingest a linear operator and allocate any necessary internal memory
         based on the multi-linear layout specified by the operator's info.
@@ -164,8 +162,8 @@ class LinearSolver(ABC, Generic[ScalarType, IndexType]):
         # Check the operator is valid
         if operator is None:
             raise ValueError("A valid linear operator must be provided!")
-        if not isinstance(operator, DenseLinearOperatorData):
-            raise ValueError("The provided operator is not a DenseLinearOperatorData instance!")
+        if not isinstance(operator, DenseOperator):
+            raise ValueError("The provided operator is not a DenseOperator instance!")
         if operator.info is None:
             raise ValueError("The provided operator does not have any associated info!")
         self._operator = operator
@@ -205,7 +203,7 @@ class DirectSolver(LinearSolver[ScalarType, IndexType]):
 
     def __init__(
         self,
-        operator: DenseLinearOperatorData[ScalarType, IndexType] | None = None,
+        operator: DenseOperator[ScalarType, IndexType] | None = None,
         atol: float | None = None,
         rtol: float | None = None,
         ftol: float | None = None,
@@ -288,12 +286,7 @@ class IterativeSolver(LinearSolver[ScalarType, IndexType]):
 
     def __init__(
         self,
-        operator: (
-            conjugate.BatchedLinearOperator[ScalarType, IndexType]
-            | DenseLinearOperatorData[ScalarType, IndexType]
-            | BlockSparseLinearOperators[ScalarType, IndexType]
-            | None
-        ) = None,
+        operator: LinearOperator[ScalarType, IndexType] | None = None,
         atol: float | wp.array[ScalarType] | None = None,
         rtol: float | wp.array[ScalarType] | None = None,
         dtype: type[ScalarType] = wp.float32,  # type: ignore[assignment]
@@ -312,7 +305,6 @@ class IterativeSolver(LinearSolver[ScalarType, IndexType]):
 
         self._num_worlds: int | None = None
         self._max_dim: int | None = None
-        self._batched_operator: conjugate.BatchedLinearOperator[ScalarType, IndexType] | None = None
         self._use_graph_conditionals: bool = kwargs.pop("use_graph_conditionals", True)
         self.loop_granularity = loop_granularity
         _pop_removed_sparse_kwargs(kwargs)
@@ -326,33 +318,10 @@ class IterativeSolver(LinearSolver[ScalarType, IndexType]):
             **kwargs,
         )
 
-    def _to_batched_operator(
-        self,
-        operator: (
-            conjugate.BatchedLinearOperator[ScalarType, IndexType]
-            | DenseLinearOperatorData[ScalarType, IndexType]
-            | BlockSparseLinearOperators[ScalarType, IndexType]
-        ),
-    ) -> conjugate.BatchedLinearOperator[ScalarType, IndexType]:
-        """Convert various operator types to BatchedLinearOperator."""
-        if isinstance(operator, conjugate.BatchedLinearOperator):
-            return operator
-        elif isinstance(operator, DenseLinearOperatorData):
-            return conjugate.BatchedLinearOperator.from_dense(operator)
-        elif isinstance(operator, BlockSparseLinearOperators):
-            # For sparse, need uniform dimensions
-            return conjugate.BatchedLinearOperator.from_block_sparse_operator(operator)
-        else:
-            raise ValueError(f"Unsupported operator type: {type(operator)}")
-
     @override
     def finalize(
         self,
-        operator: (
-            conjugate.BatchedLinearOperator[ScalarType, IndexType]
-            | DenseLinearOperatorData[ScalarType, IndexType]
-            | BlockSparseLinearOperators[ScalarType, IndexType]
-        ),
+        operator: LinearOperator[ScalarType, IndexType],
         maxiter: int | wp.array[wp.int32] | None = None,
         world_active: wp.array[wp.bool] | None = None,
         preconditioner: Any = None,
@@ -360,21 +329,16 @@ class IterativeSolver(LinearSolver[ScalarType, IndexType]):
     ) -> None:
         """
         Ingest a linear operator and allocate any necessary internal memory.
-
-        Accepts BatchedLinearOperator, DenseLinearOperatorData, or BlockSparseLinearOperators.
         """
         if operator is None:
             raise ValueError("A valid linear operator must be provided!")
         _pop_removed_sparse_kwargs(kwargs)
 
-        self._batched_operator = self._to_batched_operator(operator)
+        if not isinstance(operator, LinearOperator):
+            raise ValueError(f"Unsupported operator type: {type(operator)}")
 
-        if isinstance(operator, DenseLinearOperatorData):
-            self._operator = operator
-            self._dtype = operator.info.dtype
-        else:
-            self._operator = None
-            self._dtype = self._batched_operator.dtype
+        self._operator = operator
+        self._dtype = operator.info.dtype
 
         if maxiter is not None:
             self._maxiter = maxiter
@@ -383,9 +347,9 @@ class IterativeSolver(LinearSolver[ScalarType, IndexType]):
         if preconditioner is not None:
             self._preconditioner = preconditioner
 
-        self._num_worlds = self._batched_operator.n_worlds
-        self._max_dim = self._batched_operator.max_dim
-        self._total_vec_size = self._batched_operator.total_vec_size
+        self._num_worlds = operator.info.num_blocks
+        self._max_dim = operator.info.max_dimension
+        self._total_vec_size = operator.info.total_vec_size
         self._solve_iterations: wp.array[wp.int32] | None = None
         self._solve_residual_norm: wp.array[ScalarType] | None = None
 
@@ -446,7 +410,7 @@ class LLTSequentialSolver(DirectSolver[ScalarType, IndexType]):
 
     def __init__(
         self,
-        operator: DenseLinearOperatorData[ScalarType, IndexType] | None = None,
+        operator: DenseOperator[ScalarType, IndexType] | None = None,
         atol: float | None = None,
         rtol: float | None = None,
         ftol: float | None = None,
@@ -492,7 +456,7 @@ class LLTSequentialSolver(DirectSolver[ScalarType, IndexType]):
     ###
 
     @override
-    def _allocate_impl(self, A: DenseLinearOperatorData[ScalarType, IndexType], **kwargs: dict[str, Any]) -> None:
+    def _allocate_impl(self, A: DenseOperator[ScalarType, IndexType], **kwargs: dict[str, Any]) -> None:
         # Check the operator has info
         if A.info is None:
             raise ValueError("The provided operator does not have any associated info!")
@@ -563,7 +527,7 @@ class LLTBlockedSolver(DirectSolver[ScalarType, IndexType]):
 
     def __init__(
         self,
-        operator: DenseLinearOperatorData[ScalarType, IndexType] | None = None,
+        operator: DenseOperator[ScalarType, IndexType] | None = None,
         factorize_block_size: int = 32,
         solve_block_size: int = 32,
         solve_block_dim: int = 128,
@@ -660,7 +624,7 @@ class LLTBlockedSolver(DirectSolver[ScalarType, IndexType]):
     ###
 
     @override
-    def _allocate_impl(self, A: DenseLinearOperatorData[ScalarType, IndexType], **kwargs: dict[str, Any]) -> None:
+    def _allocate_impl(self, A: DenseOperator[ScalarType, IndexType], **kwargs: dict[str, Any]) -> None:
         # Check the operator has info
         if A.info is None:
             raise ValueError("The provided operator does not have any associated info!")
@@ -781,35 +745,25 @@ class ConjugateGradientSolver(IterativeSolver[ScalarType, IndexType]):
         self,
         **kwargs: dict[str, Any],
     ):
-        self._Mi: conjugate.BatchedLinearOperator[ScalarType, IndexType] | None = None
+        self._Mi: DiagonalOperator[ScalarType, IndexType] | None = None
         self._jacobi_preconditioner: wp.array[ScalarType] | None = None
         self.solver: conjugate.CGSolver[ScalarType, IndexType] | None = None
         super().__init__(**kwargs)
 
     @override
     def _allocate_impl(self, operator, **kwargs: dict[str, Any]) -> None:
-        # Validate square operator for dense case
-        if isinstance(operator, DenseLinearOperatorData):
-            if not isinstance(operator.info, LinearOperatorInfo):
-                raise ValueError("ConjugateGradientSolver requires a square matrix operator.")
-
         if self._preconditioner == "jacobi":
             self._jacobi_preconditioner = wp.zeros(
                 shape=(self._total_vec_size,), dtype=self._dtype, device=self._device
             )
-            self._Mi = conjugate.BatchedLinearOperator.from_diagonal(
-                self._jacobi_preconditioner,
-                self._batched_operator.active_dims,
-                self._batched_operator.vio,
-                self._max_dim,
-            )
+            self._Mi = DiagonalOperator(operator.info, self._jacobi_preconditioner)
         elif self._preconditioner is not None:
             raise ValueError(f"Unsupported preconditioner: {self._preconditioner}.")
         else:
             self._Mi = None
 
         self.solver = conjugate.CGSolver(
-            A=self._batched_operator,
+            A=operator,
             world_active=self._world_active,
             atol=self.atol,
             rtol=self.rtol,
@@ -830,7 +784,7 @@ class ConjugateGradientSolver(IterativeSolver[ScalarType, IndexType]):
 
     @override
     def _compute_impl(self, A: wp.array[ScalarType], **kwargs: dict[str, Any]) -> None:
-        if self._operator is not None and A.ptr != self._operator.mat.ptr:
+        if not isinstance(self._operator, DenseOperator) or A.ptr != self._operator.mat.ptr:
             raise ValueError(f"{self.__class__.__name__} cannot be re-used with a different matrix.")
         if self._Mi is not None:
             self._update_preconditioner()
@@ -850,14 +804,12 @@ class ConjugateGradientSolver(IterativeSolver[ScalarType, IndexType]):
         )
 
     def _update_preconditioner(self):
-        if self._operator is None:
-            raise ValueError("Jacobi preconditioner requires a DenseLinearOperatorData operator.")
         wp.launch(
             conjugate.make_jacobi_preconditioner,
             dim=(self._num_worlds, self._max_dim),
             inputs=[
                 self._operator.mat,
-                self._batched_operator.active_dims,
+                self._operator.info.dim,
                 self._operator.info.maxdim,
                 self._operator.info.vio,
             ],
@@ -877,34 +829,25 @@ class ConjugateResidualSolver(IterativeSolver[ScalarType, IndexType]):
         self,
         **kwargs: dict[str, Any],
     ):
-        self._Mi: conjugate.BatchedLinearOperator[ScalarType, IndexType] | None = None
+        self._Mi: DiagonalOperator[ScalarType, IndexType] | None = None
         self._jacobi_preconditioner: wp.array[ScalarType] | None = None
         self.solver: conjugate.CRSolver[ScalarType, IndexType] | None = None
         super().__init__(**kwargs)
 
     @override
     def _allocate_impl(self, operator, **kwargs: dict[str, Any]) -> None:
-        if isinstance(operator, DenseLinearOperatorData):
-            if not isinstance(operator.info, LinearOperatorInfo):
-                raise ValueError("ConjugateResidualSolver requires a square matrix operator.")
-
         if self._preconditioner == "jacobi":
             self._jacobi_preconditioner = wp.zeros(
                 shape=(self._total_vec_size,), dtype=self._dtype, device=self._device
             )
-            self._Mi = conjugate.BatchedLinearOperator.from_diagonal(
-                self._jacobi_preconditioner,
-                self._batched_operator.active_dims,
-                self._batched_operator.vio,
-                self._max_dim,
-            )
+            self._Mi = DiagonalOperator(operator.info, self._jacobi_preconditioner)
         elif self._preconditioner is not None:
             raise ValueError(f"Unsupported preconditioner: {self._preconditioner}.")
         else:
             self._Mi = None
 
         self.solver = conjugate.CRSolver(
-            A=self._batched_operator,
+            A=operator,
             world_active=self._world_active,
             atol=self.atol,
             rtol=self.rtol,
@@ -925,7 +868,7 @@ class ConjugateResidualSolver(IterativeSolver[ScalarType, IndexType]):
 
     @override
     def _compute_impl(self, A: wp.array[ScalarType], **kwargs: dict[str, Any]) -> None:
-        if self._operator is not None and A.ptr != self._operator.mat.ptr:
+        if not isinstance(self._operator, DenseOperator) or A.ptr != self._operator.mat.ptr:
             raise ValueError(f"{self.__class__.__name__} cannot be re-used with a different matrix.")
         if self._Mi is not None:
             self._update_preconditioner()
@@ -945,14 +888,12 @@ class ConjugateResidualSolver(IterativeSolver[ScalarType, IndexType]):
         )
 
     def _update_preconditioner(self):
-        if self._operator is None:
-            raise ValueError("Jacobi preconditioner requires a DenseLinearOperatorData operator.")
         wp.launch(
             conjugate.make_jacobi_preconditioner,
             dim=(self._num_worlds, self._max_dim),
             inputs=[
                 self._operator.mat,
-                self._batched_operator.active_dims,
+                self._operator.info.dim,
                 self._operator.info.maxdim,
                 self._operator.info.vio,
             ],

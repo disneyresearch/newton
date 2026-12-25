@@ -10,7 +10,7 @@ import numpy as np
 import warp as wp
 
 import newton
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
+from newton._src.solvers.kamino._src.linalg import DenseOperator, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.linear import LLTBlockedSolver
 from newton.tests.kamino import setup_test_output, setup_tests, test_context
 from newton.tests.kamino.utils.extract import get_matrix_block, get_vector_block
@@ -98,7 +98,7 @@ class TestLinAlgLLTBlockedSolver(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug(
             "operator.mat (%s):\n%s\n",
@@ -224,7 +224,7 @@ class TestLinAlgLLTBlockedSolver(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug(
             "operator.mat (%s):\n%s\n",
@@ -347,7 +347,7 @@ class TestLinAlgLLTBlockedSolver(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug("operator.mat shape:\n%s\n", operator.mat.shape)
 
@@ -476,7 +476,7 @@ class TestLinAlgLLTBlockedSolver(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug("operator.mat shape:\n%s\n", operator.mat.shape)
 

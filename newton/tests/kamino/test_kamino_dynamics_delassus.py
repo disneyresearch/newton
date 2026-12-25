@@ -1165,7 +1165,7 @@ class TestDelassusOperatorSparse(NewtonTestCase):
         # Get diagonals from the sparse Delassus operator and split the single array into separate
         # numpy vectors
         D_diag = wp.zeros((model.size.sum_of_max_total_cts,), dtype=wp.float32, device=self.default_device)
-        delassus.diagonal(D_diag)
+        delassus.physical_diagonal(D_diag)
         D_diag_np = D_diag.numpy()
         row_start_np = jacobians._J_cts.bsm.row_start.numpy()
         num_total_cts_np = data.info.num_total_cts.numpy()

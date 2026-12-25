@@ -24,7 +24,6 @@ wp.set_module_options({"enable_backward": False})
 
 FloatType = wp.float16 | wp.float32 | wp.float64
 IntType = wp.int16 | wp.int32 | wp.int64
-VecIntType = wp.vec2s | wp.vec2i | wp.vec2l
 
 ArrayLike = np.ndarray | list | tuple | Sequence
 """An Array-like structure for aliasing various data types compatible with numpy."""

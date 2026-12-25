@@ -31,8 +31,9 @@ import warp as wp
 from ......core.types import override
 from ...core.types import FloatType, to_warp_int32_array
 from ..blas import zero_dense_blocks
-from ..core import DenseLinearOperatorData, LinearOperatorInfo, validate_dense_matrix_shape
+from ..core import LinearOperatorInfo, validate_dense_matrix_shape
 from ..linear import DirectSolver, _matrix_storage_shape
+from ..operator import DenseOperator
 from . import rcm_batch as _rcm_batch
 from .llt_blocked import flag_failed_llt_factors, shift_failed_llt_factors
 from .llt_blocked_rcm import (
@@ -122,7 +123,7 @@ class LLTBlockedRCMSolver(DirectSolver[wp.float32, wp.int32]):
 
     def __init__(
         self,
-        operator: DenseLinearOperatorData[wp.float32, wp.int32] | None = None,
+        operator: DenseOperator[wp.float32, wp.int32] | None = None,
         block_size: int = 32,
         solve_block_dim: int = 256,
         factorize_block_dim: int = 128,
@@ -386,7 +387,7 @@ class LLTBlockedRCMSolver(DirectSolver[wp.float32, wp.int32]):
         self._has_factors = True
 
     @override
-    def _allocate_impl(self, A: DenseLinearOperatorData[wp.float32, wp.int32], **kwargs: dict[str, Any]) -> None:
+    def _allocate_impl(self, A: DenseOperator[wp.float32, wp.int32], **kwargs: dict[str, Any]) -> None:
         if A.info is None:
             raise ValueError("The provided operator does not have any associated info!")
         if not isinstance(A.info, LinearOperatorInfo):

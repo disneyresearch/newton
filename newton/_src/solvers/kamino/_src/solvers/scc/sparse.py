@@ -933,7 +933,7 @@ def _launch_sparse_inequality_pgs(
 
 def _solve_sparse_inequality_pgs(path: SparseSCCPath, problem: DualProblem) -> None:
     delassus = _get_sparse_delassus(problem)
-    delassus.diagonal(path.data.state.scratch)
+    delassus.physical_diagonal(path.data.state.scratch)
     _prepare_sparse_inequality_pgs(path, problem)
     # Inequality-only solves need no host work between PGS blocks.
     for block_iteration in (_FUSED_INEQUALITY_BLOCK,):
@@ -1062,7 +1062,7 @@ def _assemble_sparse_bilateral_block(
         raise RuntimeError("Sparse SCC topology is not prepared. Call `SparseSCCPath.prepare()` before solving.")
     pair_wid, pair_row, pair_col, pair_bid, pair_i, pair_j = path.bilateral_nzb_pairs
     state.bilateral_preconditioner.zero_()
-    problem.delassus.diagonal(state.scratch)
+    problem.delassus.physical_diagonal(state.scratch)
 
     jacobian = problem.delassus.constraint_jacobian
     wp.launch(

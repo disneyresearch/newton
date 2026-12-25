@@ -7,7 +7,7 @@ import warp as wp
 
 from ....config import SCCSolverConfig
 from ...core.size import SizeKamino
-from ...linalg import DenseLinearOperatorData
+from ...linalg import DenseOperator
 from ...linalg.core import dense_matrix_layout, validate_dense_matrix_shape
 from ..common import DualSolution
 
@@ -290,7 +290,7 @@ class SCCData:
         self.state: SCCState | None = None
         self.solution: DualSolution | None = None
         self.info: SCCInfo | None = None
-        self.bilateral_operator: DenseLinearOperatorData | None = None
+        self.bilateral_operator: DenseOperator | None = None
         self.bilateral_dim: wp.array[int32] | None = None
         if size is not None:
             self.finalize(size=size, collect_info=collect_info, device=device)

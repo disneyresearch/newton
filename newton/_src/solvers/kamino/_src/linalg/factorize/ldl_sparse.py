@@ -17,8 +17,9 @@ from typing import Literal
 import numpy as np
 import warp as wp
 
-from ..core import DenseLinearOperatorData, LinearOperatorInfo
+from ..core import LinearOperatorInfo
 from ..linear import DirectSolver
+from ..operator import DenseOperator
 from .ldl_dense import DenseLDLStorage, rhs_array_type
 
 ###
@@ -416,7 +417,7 @@ class LDLBlockSparseSolver(DirectSolver):
 
     def __init__(
         self,
-        operator: DenseLinearOperatorData | None = None,
+        operator: DenseOperator | None = None,
         *,
         block_rows: _BlockRows | None = None,
         block_edges: _BlockEdges | None = None,
@@ -624,7 +625,7 @@ class LDLBlockSparseSolver(DirectSolver):
     # Implementation
     ###
 
-    def _allocate_impl(self, operator: DenseLinearOperatorData) -> None:
+    def _allocate_impl(self, operator: DenseOperator) -> None:
         """Build symbolic fill and schedules, or allocate implicit complete-pattern storage."""
         if not isinstance(operator.info, LinearOperatorInfo):
             raise ValueError("LDL factorization requires a square matrix.")

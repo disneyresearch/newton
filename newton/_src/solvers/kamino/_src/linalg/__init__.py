@@ -5,8 +5,6 @@
 
 from . import utils
 from .core import (
-    DenseLinearOperatorData,
-    DenseRectangularMultiLinearInfo,
     LinearOperatorInfo,
     prefix_offsets,
     segment_local_indices,
@@ -31,6 +29,7 @@ from .linear import (
     LLTBlockedSolver,
     LLTSequentialSolver,
 )
+from .operator import BlockSparseOperator, CallbackOperator, DenseOperator, DiagonalOperator, LinearOperator
 from .redundancy import RedundantRowShift
 
 # Register the additional factorization backends for selection through
@@ -58,17 +57,20 @@ LinearSolverType = (
 ###
 
 __all__ = [
+    "BlockSparseOperator",
+    "CallbackOperator",
     "ConjugateGradientSolver",
     "ConjugateResidualSolver",
     "ConjugateResidualSolverFused",
-    "DenseLinearOperatorData",
-    "DenseRectangularMultiLinearInfo",
+    "DenseOperator",
+    "DiagonalOperator",
     "DirectSolver",
     "IterativeSolver",
     "LDLBlockSparseSolver",
     "LLTBlockedRCMSolver",
     "LLTBlockedSolver",
     "LLTSequentialSolver",
+    "LinearOperator",
     "LinearOperatorInfo",
     "LinearSolver",
     "LinearSolverNameToType",

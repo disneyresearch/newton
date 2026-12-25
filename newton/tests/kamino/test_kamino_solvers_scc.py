@@ -21,7 +21,7 @@ from newton._src.solvers.kamino._src.integrators.euler import integrate_euler_se
 from newton._src.solvers.kamino._src.kinematics.constraints import unpack_constraint_solutions, update_constraints_info
 from newton._src.solvers.kamino._src.kinematics.jacobians import DenseSystemJacobians
 from newton._src.solvers.kamino._src.linalg import (
-    DenseLinearOperatorData,
+    DenseOperator,
     LDLBlockSparseSolver,
     LinearOperatorInfo,
     LLTBlockedRCMSolver,
@@ -2171,7 +2171,7 @@ class TestSCCSolver(NewtonTestCase):
             problem = SimpleNamespace(data=SimpleNamespace(dim=i32([10, 6, 0]), njc=i32(njc)))
             for ordering in ("meca", "rcm"):
                 solver = LDLBlockSparseSolver(
-                    operator=DenseLinearOperatorData(info=info, mat=matrix),
+                    operator=DenseOperator(info=info, mat=matrix),
                     block_rows=block_rows,
                     block_edges=block_edges,
                     ordering=ordering,

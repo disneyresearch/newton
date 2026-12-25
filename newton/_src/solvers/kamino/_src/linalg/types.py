@@ -8,8 +8,8 @@ Provides shared :class:`TypeVar` symbols used to statically parameterize
 the linalg classes (``LinearOperatorInfo``, ``BlockSparseMatrices``,
 ``LinearSolver``, ...) so that ``wp.array`` annotations carry precise dtypes.
 
-Runtime behavior is unaffected: the existing ``FloatType`` / ``IntType`` /
-``VecIntType`` unions in :mod:`newton._src.solvers.kamino._src.core.types`
+Runtime behavior is unaffected: the existing ``FloatType`` / ``IntType``
+unions in :mod:`newton._src.solvers.kamino._src.core.types`
 remain the source of truth for ``issubclass`` / ``get_args`` checks; these
 TypeVars live alongside them as static-only siblings.
 """

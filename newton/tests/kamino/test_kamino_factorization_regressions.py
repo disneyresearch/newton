@@ -9,8 +9,8 @@ import numpy as np
 import warp as wp
 
 import newton
+from newton._src.solvers.kamino._src.linalg import DenseOperator, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.blas import zero_dense_blocks
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize.llt_blocked_rcm import (
     get_float32_array_offset_ptr,
     get_int32_array_offset_ptr,
@@ -43,7 +43,7 @@ class TestKaminoFactorReset(NewtonTestCase):
                             info.finalize(dimensions=[2, 3], dtype=dtype, itype=itype, device=device)
                             info.dim = wp.array([1, 2], dtype=itype, device=device)
                             matrix = wp.zeros(info.matrix_shape, dtype=dtype, device=device)
-                            solver = solver_type(operator=DenseLinearOperatorData(info=info, mat=matrix), device=device)
+                            solver = solver_type(operator=DenseOperator(info=info, mat=matrix), device=device)
                             solver.L.fill_(7)
                             solver.reset()
                             expected = np.full(info.matrix_shape, 7)
@@ -81,7 +81,7 @@ class TestKaminoFactorAllocation(NewtonTestCase):
                 matrix = wp.zeros(shape, dtype=wp.float32, device=device)
                 for solver_type in (LLTSequentialSolver, LLTBlockedSolver, LLTBlockedRCMSolver):
                     with self.subTest(device=device, shape=shape, solver=solver_type.__name__):
-                        solver = solver_type(operator=DenseLinearOperatorData(info=info, mat=matrix), device=device)
+                        solver = solver_type(operator=DenseOperator(info=info, mat=matrix), device=device)
                         if isinstance(solver, LLTBlockedRCMSolver):
                             self.assertEqual(solver.L.shape, (1, shape[1]))
                             self.assertEqual(solver._A_hat.shape, shape)
@@ -97,7 +97,7 @@ class TestKaminoFactorAllocation(NewtonTestCase):
             matrix = wp.array([[4.0, 1.0, 1.0, 3.0]], dtype=wp.float32, device=device)
             for solver_type in (LLTSequentialSolver, LLTBlockedSolver, LLTBlockedRCMSolver):
                 with self.subTest(device=device, solver=solver_type.__name__):
-                    solver = solver_type(operator=DenseLinearOperatorData(info=info, mat=initial), device=device)
+                    solver = solver_type(operator=DenseOperator(info=info, mat=initial), device=device)
                     self.assertGreaterEqual(solver.L.shape[1], 4)
                     self.assertEqual(solver.L.dtype, wp.float32)
                     if isinstance(solver, LLTBlockedRCMSolver):
@@ -227,7 +227,7 @@ class TestKaminoFactorTileReuse(NewtonTestCase):
                     info = LinearOperatorInfo()
                     info.finalize(dimensions=[n], dtype=wp.float32, device=device)
                     matrix = wp.array(make_dense_matrix_storage(info, [first]), dtype=wp.float32, device=device)
-                    operator = DenseLinearOperatorData(info=info, mat=matrix)
+                    operator = DenseOperator(info=info, mat=matrix)
                     solver = LLTBlockedRCMSolver(
                         operator=operator,
                         block_size=32,
@@ -275,7 +275,7 @@ class TestKaminoFailedPivotRetry(NewtonTestCase):
                     info.finalize(dimensions=[n, n], dtype=wp.float32, device=device)
                     matrix = wp.array(make_dense_matrix_storage(info, [healthy, failing]), device=device)
                     solver = LLTBlockedRCMSolver(
-                        operator=DenseLinearOperatorData(info=info, mat=matrix),
+                        operator=DenseOperator(info=info, mat=matrix),
                         parallel_factorization=parallel,
                         failed_pivot_shift=shift,
                         device=device,
@@ -319,7 +319,7 @@ class TestKaminoFailedPivotRetry(NewtonTestCase):
                     info.finalize(dimensions=dims, dtype=wp.float32, device=device)
                     source = make_dense_matrix_storage(info, blocks)
                     matrix = wp.array(source, dtype=wp.float32, device=device)
-                    operator = DenseLinearOperatorData(info=info, mat=matrix)
+                    operator = DenseOperator(info=info, mat=matrix)
                     plain = LLTBlockedSolver(operator=operator, factorize_block_size=block_size, device=device)
                     plain.compute(matrix)
                     solver = LLTBlockedSolver(

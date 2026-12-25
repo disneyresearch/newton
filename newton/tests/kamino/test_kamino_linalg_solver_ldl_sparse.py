@@ -10,7 +10,7 @@ import numpy as np
 import warp as wp
 
 import newton
-from newton._src.solvers.kamino._src.linalg import DenseLinearOperatorData, LinearOperatorInfo
+from newton._src.solvers.kamino._src.linalg import DenseOperator, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize.ldl_sparse import LDLBlockSparseSolver
 from newton.tests.kamino import setup_test_output, setup_tests
 from newton.tests.unittest_utils import NewtonTestCase
@@ -26,7 +26,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
         edges = [(i, j) for i in range(4) for j in range(i)] + [(4, 5), (5, 6), (6, 7), (7, 4)]
         info = LinearOperatorInfo()
         info.finalize([8], dtype=wp.float32, device="cpu")
-        operator = DenseLinearOperatorData(info=info)
+        operator = DenseOperator(info=info)
         for ordering, expected in (
             ("meca", [0, 1, 2, 3, 4, 5, 6, 7]),
             ("rcm", [6, 7, 5, 4, 3, 2, 1, 0]),
@@ -54,9 +54,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
                 matrix = wp.zeros(info.matrix_shape, device=device)
                 rhs = wp.array(rng.normal(size=capacity).astype(np.float32), device=device)
                 x = wp.full(capacity, -123.0, device=device)
-                solver = LDLBlockSparseSolver(
-                    operator=DenseLinearOperatorData(info=info, mat=matrix), ordering=ordering
-                )
+                solver = LDLBlockSparseSolver(operator=DenseOperator(info=info, mat=matrix), ordering=ordering)
                 solver.compute(matrix)
                 graph = None
                 if device.is_cuda:
@@ -100,7 +98,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
                             rtol=3e-6,
                         )
                     np.testing.assert_array_equal(x.numpy()[n:], -123.0)
-                solver.finalize(DenseLinearOperatorData(info=info, mat=matrix))
+                solver.finalize(DenseOperator(info=info, mat=matrix))
                 with self.assertRaisesRegex(ValueError, "factorization"):
                     solver.solve(rhs, x)
                 solver.compute(matrix)
@@ -133,7 +131,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
                     source[world, : matrix.size] = matrix.ravel()
                 a = wp.array(source, device=device)
                 solver = LDLBlockSparseSolver(block_rows=groups, block_edges=edges, ordering=ordering, device=device)
-                solver.finalize(DenseLinearOperatorData(info=info, mat=a))
+                solver.finalize(DenseOperator(info=info, mat=a))
                 # The cycle adds one fill block; the disconnected second graph adds none.
                 self.assertEqual(solver.values.shape[0], 9 + 4 + 1)
                 rhs = rng.normal(size=13).astype(np.float32)
@@ -256,7 +254,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
                 source[1, : 7 * 7] = matrices[1].ravel()
                 a = wp.array(source, device=device)
                 solver = LDLBlockSparseSolver(
-                    operator=DenseLinearOperatorData(info=info, mat=a), ordering=ordering, failed_pivot_shift=1e-5
+                    operator=DenseOperator(info=info, mat=a), ordering=ordering, failed_pivot_shift=1e-5
                 )
                 solver.compute(a)
                 np.testing.assert_array_equal(solver.failed.numpy(), [0, 1])
@@ -305,7 +303,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
                 matrices[1, 0, 0] = -1e-6
                 a = wp.array(matrices.reshape(2, -1), device=device)
                 solver = LDLBlockSparseSolver(
-                    operator=DenseLinearOperatorData(info=info, mat=a),
+                    operator=DenseOperator(info=info, mat=a),
                     block_rows=groups,
                     block_edges=edges,
                     failed_pivot_shift=1e-5,

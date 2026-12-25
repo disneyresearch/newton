@@ -10,7 +10,7 @@ import numpy as np
 import warp as wp
 
 import newton
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
+from newton._src.solvers.kamino._src.linalg import DenseOperator, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize import (
     llt_blocked_factorize,
     llt_blocked_solve,
@@ -88,7 +88,7 @@ class TestLinAlgLLTBlocked(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug(
             "operator.mat (%s):\n%s\n",
@@ -230,7 +230,7 @@ class TestLinAlgLLTBlocked(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug(
             "operator.mat (%s):\n%s\n",
@@ -369,7 +369,7 @@ class TestLinAlgLLTBlocked(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug("operator.mat shape:\n%s\n", operator.mat.shape)
 
@@ -515,7 +515,7 @@ class TestLinAlgLLTBlocked(NewtonTestCase):
         logger.debug("opinfo:\n%s", opinfo)
 
         # Create the linear operator data structure
-        operator = DenseLinearOperatorData(info=opinfo, mat=problem.A_wp)
+        operator = DenseOperator(info=opinfo, mat=problem.A_wp)
         logger.debug("operator.info:\n%s\n", operator.info)
         logger.debug("operator.mat shape:\n%s\n", operator.mat.shape)
 

@@ -15,7 +15,7 @@ import numpy as np
 import warp as wp
 
 from ...core.types import vec6f
-from ...linalg import DenseLinearOperatorData, LinearOperatorInfo, prefix_offsets, segment_local_indices
+from ...linalg import DenseOperator, LinearOperatorInfo, prefix_offsets, segment_local_indices
 from .llt import LLTBlockedRCMTraversalSolver
 from .system_kernels import (
     _assemble_body_inertial_systems,
@@ -163,7 +163,7 @@ class LOXSystem:
                 self.device.is_cuda and self.num_sparse_blocks < _WIDE_TILE_MAX_BLOCKS_PER_SM * self.device.sm_count
             )
             self.linear_solver = LLTBlockedRCMTraversalSolver(
-                operator=DenseLinearOperatorData(info=sparse_info, mat=self._data.matrix),
+                operator=DenseOperator(info=sparse_info, mat=self._data.matrix),
                 block_size=32 if wide_tiles else 16,
                 solve_block_dim=256 if wide_tiles else 32,
                 parallel_factorization=wide_tiles,

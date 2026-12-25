@@ -426,7 +426,7 @@ class TestKaminoJointBlocks(NewtonTestCase):
         jacobian = wp.empty(len(entries), dtype=vec6f, device=device)
         problem.delassus = SimpleNamespace(
             constraint_jacobian=SimpleNamespace(nzb_values=jacobian),
-            diagonal=lambda destination: wp.copy(destination, diagonal),
+            physical_diagonal=lambda destination: wp.copy(destination, diagonal),
         )
         inv_mass = wp.empty(4, dtype=wp.float32, device=device)
         inv_inertia = wp.empty(4, dtype=wp.mat33f, device=device)

@@ -25,8 +25,10 @@ from ...linalg.blas import (
     block_sparse_ATA_inv_diagonal_2d,
     get_blockwise_diag_3_4_gemv_2d,
 )
-from ...linalg.conjugate import BatchedLinearOperator, CGSolver
+from ...linalg.conjugate import CGSolver
+from ...linalg.core import LinearOperatorInfo
 from ...linalg.factorize.llt_blocked_semi_sparse import SemiSparseBlockCholeskySolverBatched
+from ...linalg.operator import CallbackOperator, DiagonalOperator
 from ...linalg.sparse_matrix import BlockDType, BlockSparseMatrices
 from ...linalg.sparse_operator import BlockSparseLinearOperators
 from ...utils.tile import get_block_dim, get_num_tiles, get_tile_size
@@ -954,12 +956,12 @@ class ForwardKinematicsSolver:
                 self.data.problem.sparse_jacobian
             )
 
-            # Compute flat-array offsets for the CG solver (uniform world dimensions)
-            cg_vio = wp.from_numpy(
-                np.arange(self.model.size.num_worlds, dtype=np.int32) * self.data.dimensions.num_states_max,
-                device=self.device,
-            )
-            cg_total_vec_size = self.model.size.num_worlds * self.data.dimensions.num_states_max
+            # Layout of the CG vectors, i.e. the 2D state arrays flattened
+            num_worlds, num_states_max = self.model.size.num_worlds, int(self.data.dimensions.num_states_max)
+            state_shape = (num_worlds, num_states_max)
+            cg_info = LinearOperatorInfo()
+            cg_info.finalize(dimensions=[num_states_max] * num_worlds, dtype=wp.float32, device=self.device)
+            cg_info.dim = self.data.dimensions.num_states
 
             # Initialize preconditioner
             if (
@@ -971,11 +973,8 @@ class ForwardKinematicsSolver:
                     device=self.device,
                     shape=(self.model.size.num_worlds, self.data.dimensions.num_states_max),
                 )
-                preconditioner_op = BatchedLinearOperator.from_diagonal(
-                    self.data.linear_system.jacobian_diag_inv.reshape((cg_total_vec_size,)),
-                    self.data.dimensions.num_states,
-                    cg_vio,
-                    self.data.dimensions.num_states_max,
+                preconditioner_op = DiagonalOperator(
+                    cg_info, self.data.linear_system.jacobian_diag_inv.reshape((cg_info.total_vec_size,))
                 )
             elif (
                 self.data.linear_system.preconditioner_type
@@ -996,44 +995,22 @@ class ForwardKinematicsSolver:
                     self.data.linear_system.inv_blocks_4,
                     self.data.dimensions.num_states,
                 )
-                n_wd, n_st = self.model.size.num_worlds, self.data.dimensions.num_states_max
 
                 def _blockwise_gemv_flat(x, y, world_active, alpha, beta):
-                    blockwise_gemv_2d(x.reshape((n_wd, n_st)), y.reshape((n_wd, n_st)), world_active, alpha, beta)
+                    blockwise_gemv_2d(x.reshape(state_shape), y.reshape(state_shape), world_active, alpha, beta)
 
-                preconditioner_op = BatchedLinearOperator(
-                    gemv_fn=_blockwise_gemv_flat,
-                    n_worlds=self.model.size.num_worlds,
-                    max_dim=self.data.dimensions.num_states_max,
-                    active_dims=self.data.dimensions.num_states,
-                    device=self.device,
-                    dtype=wp.float32,
-                    vio=cg_vio,
-                    total_vec_size=cg_total_vec_size,
-                )
+                preconditioner_op = CallbackOperator(cg_info, _blockwise_gemv_flat)
             else:
                 preconditioner_op = None
 
             # Initialize CG solver — wrap 2D gemv for flat 1D arrays
-            n_wd, n_st = self.model.size.num_worlds, self.data.dimensions.num_states_max
-
             def _cg_gemv_flat(x, y, world_active, alpha, beta):
-                self._eval_lhs_gemv(x.reshape((n_wd, n_st)), y.reshape((n_wd, n_st)), world_active, alpha, beta)
+                self._eval_lhs_gemv(x.reshape(state_shape), y.reshape(state_shape), world_active, alpha, beta)
 
             def _cg_matvec_flat(x, y, world_active):
-                self._eval_lhs_matvec(x.reshape((n_wd, n_st)), y.reshape((n_wd, n_st)), world_active)
+                self._eval_lhs_matvec(x.reshape(state_shape), y.reshape(state_shape), world_active)
 
-            cg_op = BatchedLinearOperator(
-                n_worlds=self.model.size.num_worlds,
-                max_dim=self.data.dimensions.num_states_max,
-                active_dims=self.data.dimensions.num_states,
-                dtype=wp.float32,
-                device=self.device,
-                gemv_fn=_cg_gemv_flat,
-                matvec_fn=_cg_matvec_flat,
-                vio=cg_vio,
-                total_vec_size=cg_total_vec_size,
-            )
+            cg_op = CallbackOperator(cg_info, _cg_gemv_flat, _cg_matvec_flat)
             self.data.linear_system.cg_atol = wp.array(
                 dtype=wp.float32, shape=self.model.size.num_worlds, device=self.device
             )
@@ -1045,7 +1022,6 @@ class ForwardKinematicsSolver:
             )
             self.linear_solver_cg = CGSolver(
                 A=cg_op,
-                active_dims=self.data.dimensions.num_states,
                 Mi=preconditioner_op,
                 atol=self.data.linear_system.cg_atol,
                 rtol=self.data.linear_system.cg_rtol,

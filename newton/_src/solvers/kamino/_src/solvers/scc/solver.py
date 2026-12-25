@@ -18,7 +18,7 @@ from ...geometry.contacts import ContactsKamino
 from ...kinematics.jacobians import SparseSystemJacobians
 from ...kinematics.limits import LimitsKamino
 from ...linalg import (
-    DenseLinearOperatorData,
+    DenseOperator,
     LDLBlockSparseSolver,
     LinearOperatorInfo,
     LLTBlockedRCMSolver,
@@ -495,8 +495,7 @@ class SCCSolver:
             tile = kwargs.get("block_size", 32)
             capacities = [(dim + tile - 1) // tile * tile for dim in factor_dims]
 
-        operator = DenseLinearOperatorData()
-        operator.info = LinearOperatorInfo()
+        operator = DenseOperator(info=LinearOperatorInfo())
         operator.info.finalize(capacities, dtype=float32, device=self._device)
         self._data.bilateral_dim = wp.array(factor_dims, dtype=wp.int32, device=self._device)
         operator.info.dim = self._data.bilateral_dim

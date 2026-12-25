@@ -11,7 +11,7 @@ import warp as wp
 
 import newton
 from newton._src.solvers.kamino._src.core.types import vec6f
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
+from newton._src.solvers.kamino._src.linalg import DenseOperator, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize.llt_blocked_rcm_solver import LLTBlockedRCMSolver
 from newton._src.solvers.kamino._src.solvers.scc.sparse import (
     _build_sparse_bilateral_pairs,
@@ -112,7 +112,7 @@ class TestKaminoSparseAssemblyLifecycle(NewtonTestCase):
                 matrix = wp.zeros((1, n * n), dtype=wp.float32, device=device)
                 source = wp.array(first.reshape(1, -1), dtype=wp.float32, device=device)
                 solver = LLTBlockedRCMSolver(
-                    operator=DenseLinearOperatorData(info=info, mat=matrix),
+                    operator=DenseOperator(info=info, mat=matrix),
                     parallel_factorization=parallel,
                     device=device,
                 )
@@ -146,9 +146,7 @@ class TestKaminoSparseAssemblyLifecycle(NewtonTestCase):
                     np.testing.assert_array_equal(np.sort(p), np.arange(n))
                     np.testing.assert_array_equal(solver.inv_P.numpy()[p], np.arange(n))
                     if fresh_order:
-                        reference = LLTBlockedRCMSolver(
-                            operator=DenseLinearOperatorData(info=info, mat=source), device=device
-                        )
+                        reference = LLTBlockedRCMSolver(operator=DenseOperator(info=info, mat=source), device=device)
                         reference.compute(source)
                         np.testing.assert_array_equal(p, reference.P.numpy())
 
@@ -250,12 +248,12 @@ class TestKaminoSparseAssemblyQuality(NewtonTestCase):
         control_matrix = wp.zeros((1, n * n), dtype=wp.float32, device=device)
         candidate_matrix = wp.zeros_like(control_matrix)
         control = LLTBlockedRCMSolver(
-            operator=DenseLinearOperatorData(info=info, mat=control_matrix),
+            operator=DenseOperator(info=info, mat=control_matrix),
             parallel_factorization=parallel,
             device=device,
         )
         candidate = LLTBlockedRCMSolver(
-            operator=DenseLinearOperatorData(info=info, mat=candidate_matrix),
+            operator=DenseOperator(info=info, mat=candidate_matrix),
             parallel_factorization=parallel,
             device=device,
         )
