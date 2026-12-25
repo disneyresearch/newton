@@ -10,7 +10,7 @@ import warp as wp
 
 import newton
 from newton._src.solvers.kamino._src.linalg.blas import zero_dense_blocks
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, DenseSquareMultiLinearInfo
+from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize.llt_blocked_rcm import (
     get_float32_array_offset_ptr,
     get_int32_array_offset_ptr,
@@ -39,7 +39,7 @@ class TestKaminoFactorReset(NewtonTestCase):
                 for itype in (wp.int16, wp.int32, wp.int64):
                     for solver_type in (LLTSequentialSolver, LLTBlockedSolver):
                         with self.subTest(device=device, dtype=dtype, itype=itype, solver=solver_type.__name__):
-                            info = DenseSquareMultiLinearInfo()
+                            info = LinearOperatorInfo()
                             info.finalize(dimensions=[2, 3], dtype=dtype, itype=itype, device=device)
                             info.dim = wp.array([1, 2], dtype=itype, device=device)
                             matrix = wp.zeros(info.matrix_shape, dtype=dtype, device=device)
@@ -75,7 +75,7 @@ class TestKaminoFactorAllocation(NewtonTestCase):
     def test_preserve_extra_rows_and_columns(self):
         """Retain extra rows and columns needed for assembly."""
         for device in wp.get_devices():
-            info = DenseSquareMultiLinearInfo()
+            info = LinearOperatorInfo()
             info.finalize(dimensions=[2], dtype=wp.float32, device=device)
             for shape in ((4, 64), (1, 4)):
                 matrix = wp.zeros(shape, dtype=wp.float32, device=device)
@@ -91,7 +91,7 @@ class TestKaminoFactorAllocation(NewtonTestCase):
     def test_factor_storage_uses_operator_metadata(self):
         """Allocate factors for the declared matrix when the initial buffer is too small."""
         for device in wp.get_devices():
-            info = DenseSquareMultiLinearInfo()
+            info = LinearOperatorInfo()
             info.finalize(dimensions=[2], dtype=wp.float32, device=device)
             initial = wp.zeros((1, 1), dtype=wp.float64, device=device)
             matrix = wp.array([[4.0, 1.0, 1.0, 3.0]], dtype=wp.float32, device=device)
@@ -224,7 +224,7 @@ class TestKaminoFactorTileReuse(NewtonTestCase):
                     dense = rng.normal(size=(n, n)).astype(np.float32)
                     first = dense @ dense.T / n + np.eye(n, dtype=np.float32)
                     second = np.eye(n, dtype=np.float32) * 4.0
-                    info = DenseSquareMultiLinearInfo()
+                    info = LinearOperatorInfo()
                     info.finalize(dimensions=[n], dtype=wp.float32, device=device)
                     matrix = wp.array(make_dense_matrix_storage(info, [first]), dtype=wp.float32, device=device)
                     operator = DenseLinearOperatorData(info=info, mat=matrix)
@@ -271,7 +271,7 @@ class TestKaminoFailedPivotRetry(NewtonTestCase):
         for parallel in (False, True):
             for captured in (False, True):
                 with self.subTest(parallel=parallel, captured=captured):
-                    info = DenseSquareMultiLinearInfo()
+                    info = LinearOperatorInfo()
                     info.finalize(dimensions=[n, n], dtype=wp.float32, device=device)
                     matrix = wp.array(make_dense_matrix_storage(info, [healthy, failing]), device=device)
                     solver = LLTBlockedRCMSolver(
@@ -315,7 +315,7 @@ class TestKaminoFailedPivotRetry(NewtonTestCase):
         for block_size in (32, 64):
             for captured in (False, True) if device.is_cuda else (False,):
                 with self.subTest(block_size=block_size, captured=captured):
-                    info = DenseSquareMultiLinearInfo()
+                    info = LinearOperatorInfo()
                     info.finalize(dimensions=dims, dtype=wp.float32, device=device)
                     source = make_dense_matrix_storage(info, blocks)
                     matrix = wp.array(source, dtype=wp.float32, device=device)

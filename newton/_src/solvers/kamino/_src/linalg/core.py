@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "DenseLinearOperatorData",
     "DenseRectangularMultiLinearInfo",
-    "DenseSquareMultiLinearInfo",
+    "LinearOperatorInfo",
     "dense_matrix_layout",
     "make_dtype_tolerance",
     "prefix_offsets",
@@ -333,7 +333,7 @@ class DenseRectangularMultiLinearInfo(Generic[ScalarType, IndexType]):
 
 
 @dataclass
-class DenseSquareMultiLinearInfo(Generic[ScalarType, IndexType]):
+class LinearOperatorInfo(Generic[ScalarType, IndexType]):
     """
     A data structure for managing multiple square linear systems of inhomogeneous and mutable shapes, i.e.:
 
@@ -538,7 +538,7 @@ class DenseSquareMultiLinearInfo(Generic[ScalarType, IndexType]):
 
     def __str__(self) -> str:
         return (
-            f"DenseSquareMultiLinearInfo(\n"
+            f"LinearOperatorInfo(\n"
             f"  num_blocks={self.num_blocks},\n"
             f"  dimensions={self.dimensions},\n"
             f"  max_dimension={self.max_dimension},\n"
@@ -565,11 +565,9 @@ class DenseLinearOperatorData(Generic[ScalarType, IndexType]):
     from an external source to avoid unnecessary memory reallocations.
     """
 
-    info: (
-        DenseRectangularMultiLinearInfo[ScalarType, IndexType]
-        | DenseSquareMultiLinearInfo[ScalarType, IndexType]
-        | None
-    ) = None
+    info: DenseRectangularMultiLinearInfo[ScalarType, IndexType] | LinearOperatorInfo[ScalarType, IndexType] | None = (
+        None
+    )
     """The multi-linear data structure describing the operator."""
 
     mat: wp.array2d[ScalarType] | None = None

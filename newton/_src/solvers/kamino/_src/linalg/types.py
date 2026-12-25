@@ -5,7 +5,7 @@
 KAMINO: Linear Algebra: Type parameters for generic linalg classes.
 
 Provides shared :class:`TypeVar` symbols used to statically parameterize
-the linalg classes (``DenseSquareMultiLinearInfo``, ``BlockSparseMatrices``,
+the linalg classes (``LinearOperatorInfo``, ``BlockSparseMatrices``,
 ``LinearSolver``, ...) so that ``wp.array`` annotations carry precise dtypes.
 
 Runtime behavior is unaffected: the existing ``FloatType`` / ``IntType`` /

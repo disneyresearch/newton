@@ -15,7 +15,7 @@ import numpy as np
 import warp as wp
 
 from ...core.types import vec6f
-from ...linalg import DenseLinearOperatorData, DenseSquareMultiLinearInfo, prefix_offsets, segment_local_indices
+from ...linalg import DenseLinearOperatorData, LinearOperatorInfo, prefix_offsets, segment_local_indices
 from .llt import LLTBlockedRCMTraversalSolver
 from .system_kernels import (
     _assemble_body_inertial_systems,
@@ -126,7 +126,7 @@ class LOXSystem:
         self.body_local_host = tuple(body_local.tolist())
         self.body_vector_index_host = tuple(body_vector_index.tolist())
 
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=storage_dimensions, dtype=wp.float32, itype=wp.int32, device=self.device)
         if active_dimensions != storage_dimensions:
             info.dim = wp.array(active_dimensions, dtype=wp.int32, device=self.device)
@@ -144,7 +144,7 @@ class LOXSystem:
         """Sparse LLT of the multi-body blocks, or ``None`` when every block holds a single body."""
         if self.num_sparse_blocks > 0:
             # The vector total of the sparse prefix covers the packed vectors of every block.
-            sparse_info = DenseSquareMultiLinearInfo()
+            sparse_info = LinearOperatorInfo()
             sparse_info.finalize(
                 dimensions=storage_dimensions[: self.num_sparse_blocks],
                 dtype=wp.float32,

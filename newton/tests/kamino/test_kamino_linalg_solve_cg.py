@@ -16,7 +16,7 @@ from newton._src.solvers.kamino._src.linalg.conjugate import (
     CRSolver,
     make_jacobi_preconditioner,
 )
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, DenseSquareMultiLinearInfo
+from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.linear import ConjugateGradientSolver, ConjugateResidualSolver
 from newton._src.solvers.kamino._src.linalg.sparse_matrix import (
     BlockDType,
@@ -55,7 +55,7 @@ class TestLinalgConjugate(NewtonTestCase):
         n_worlds = problem.num_blocks
 
         # Create operator with per-world maxdims
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=problem.maxdims, dtype=wp.float32, device=device)
         info.dim = problem.dim_wp  # Override with actual active dimensions
         operator = DenseLinearOperatorData(info=info, mat=problem.A_wp)
@@ -158,7 +158,7 @@ class TestLinalgConjugate(NewtonTestCase):
         )
         n_worlds = problem.num_blocks
 
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=problem.maxdims, dtype=wp.float32, device=device)
         info.dim = problem.dim_wp
         operator = DenseLinearOperatorData(info=info, mat=problem.A_wp)
@@ -283,7 +283,7 @@ class TestLinalgConjugate(NewtonTestCase):
         bsm.assign(A_padded_list)
 
         # Build dense operator for comparison
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=padded_dims, dtype=wp.float32, device=device)
         A_wp = wp.array(make_dense_matrix_storage(info, A_padded_list), dtype=wp.float32, device=device)
         active_dims = wp.array(dims, dtype=wp.int32, device=device)
@@ -452,7 +452,7 @@ class TestLinalgConjugate(NewtonTestCase):
         n_worlds = problem.num_blocks
 
         # Create operator with heterogeneous maxdims
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=problem.maxdims, dtype=wp.float32, device=device)
         info.dim = problem.dim_wp  # Override with actual active dimensions
         operator = DenseLinearOperatorData(info=info, mat=problem.A_wp)
@@ -532,7 +532,7 @@ class TestLinalgConjugate(NewtonTestCase):
         n_worlds = problem.num_blocks
 
         # Create operator with heterogeneous maxdims
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=problem.maxdims, dtype=wp.float32, device=device)
         info.dim = problem.dim_wp
         operator = DenseLinearOperatorData(info=info, mat=problem.A_wp)
@@ -609,8 +609,8 @@ class TestLinalgConjugate(NewtonTestCase):
             b_list.append(b)
             x_ref_list.append(np.linalg.solve(A, b))
 
-        # Create DenseSquareMultiLinearInfo with heterogeneous dimensions
-        info = DenseSquareMultiLinearInfo()
+        # Create LinearOperatorInfo with heterogeneous dimensions
+        info = LinearOperatorInfo()
         info.finalize(dimensions=dims_list, dtype=wp.float32, device=device)
         vio_np = info.vio.numpy()
 

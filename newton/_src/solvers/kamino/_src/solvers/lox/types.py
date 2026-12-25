@@ -15,7 +15,7 @@ import warp as wp
 from ......core.types import override
 from ...core.types import mat36f, mat66f, to_warp_int32_array, vec6f
 from ...linalg.core import (
-    DenseSquareMultiLinearInfo,
+    LinearOperatorInfo,
     dense_matrix_layout,
     prefix_offsets,
     segment_local_indices,
@@ -912,7 +912,7 @@ class LOXSystemData:
         body_block: np.ndarray,
         body_local: np.ndarray,
         body_vector_index: np.ndarray,
-        info: DenseSquareMultiLinearInfo,
+        info: LinearOperatorInfo,
         num_multi_body_blocks: int,
         device: wp.DeviceLike,
     ):

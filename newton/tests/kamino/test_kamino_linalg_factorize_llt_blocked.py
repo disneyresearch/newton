@@ -10,7 +10,7 @@ import numpy as np
 import warp as wp
 
 import newton
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, DenseSquareMultiLinearInfo
+from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize import (
     llt_blocked_factorize,
     llt_blocked_solve,
@@ -83,7 +83,7 @@ class TestLinAlgLLTBlocked(NewtonTestCase):
         logger.debug("b_wp (%s):\n%s\n", problem.b_wp.shape, problem.b_wp.numpy().reshape((N,)))
 
         # Create the linear operator meta-data
-        opinfo = DenseSquareMultiLinearInfo()
+        opinfo = LinearOperatorInfo()
         opinfo.finalize(dimensions=problem.dims, dtype=problem.wp_dtype, device=self.default_device)
         logger.debug("opinfo:\n%s", opinfo)
 
@@ -225,7 +225,7 @@ class TestLinAlgLLTBlocked(NewtonTestCase):
         logger.debug("b_wp (%s):\n%s\n", problem.b_wp.shape, problem.b_wp.numpy().reshape((N_max,)))
 
         # Create the linear operator meta-data
-        opinfo = DenseSquareMultiLinearInfo()
+        opinfo = LinearOperatorInfo()
         opinfo.finalize(dimensions=problem.maxdims, dtype=problem.wp_dtype, device=self.default_device)
         logger.debug("opinfo:\n%s", opinfo)
 
@@ -364,7 +364,7 @@ class TestLinAlgLLTBlocked(NewtonTestCase):
             logger.debug("[%d]: b_wp_np (%s):\n%s\n", i, b_wp_np.shape, b_wp_np)
 
         # Create the linear operator meta-data
-        opinfo = DenseSquareMultiLinearInfo()
+        opinfo = LinearOperatorInfo()
         opinfo.finalize(dimensions=problem.dims, dtype=problem.wp_dtype, device=self.default_device)
         logger.debug("opinfo:\n%s", opinfo)
 
@@ -510,7 +510,7 @@ class TestLinAlgLLTBlocked(NewtonTestCase):
             logger.debug("[%d]: b_wp_np (%s):\n%s\n", i, b_wp_np.shape, b_wp_np)
 
         # Create the linear operator meta-data
-        opinfo = DenseSquareMultiLinearInfo()
+        opinfo = LinearOperatorInfo()
         opinfo.finalize(dimensions=problem.maxdims, dtype=problem.wp_dtype, device=self.default_device)
         logger.debug("opinfo:\n%s", opinfo)
 

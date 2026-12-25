@@ -11,7 +11,7 @@ import warp as wp
 
 import newton
 from newton._src.solvers.kamino._src.core.types import vec6f
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, DenseSquareMultiLinearInfo
+from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize.llt_blocked_rcm_solver import LLTBlockedRCMSolver
 from newton._src.solvers.kamino._src.solvers.scc.sparse import (
     _build_sparse_bilateral_pairs,
@@ -107,7 +107,7 @@ class TestKaminoSparseAssemblyLifecycle(NewtonTestCase):
         rhs_np = np.random.default_rng(78).normal(size=n).astype(np.float32)
         for parallel in (False, True):
             with self.subTest(parallel=parallel):
-                info = DenseSquareMultiLinearInfo()
+                info = LinearOperatorInfo()
                 info.finalize(dimensions=[n], dtype=wp.float32, device=device)
                 matrix = wp.zeros((1, n * n), dtype=wp.float32, device=device)
                 source = wp.array(first.reshape(1, -1), dtype=wp.float32, device=device)
@@ -245,7 +245,7 @@ class TestKaminoSparseAssemblyQuality(NewtonTestCase):
         )
         pair_arrays = [wp.array(values, dtype=wp.int32, device=device) for values in pairs]
         entry_starts = wp.array(entry_starts, dtype=wp.int32, device=device)
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=[n], dtype=wp.float32, device=device)
         control_matrix = wp.zeros((1, n * n), dtype=wp.float32, device=device)
         candidate_matrix = wp.zeros_like(control_matrix)

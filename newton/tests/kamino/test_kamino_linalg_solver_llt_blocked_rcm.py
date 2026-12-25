@@ -10,7 +10,7 @@ import numpy as np
 import warp as wp
 
 import newton
-from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, DenseSquareMultiLinearInfo
+from newton._src.solvers.kamino._src.linalg.core import DenseLinearOperatorData, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize import rcm_batch
 from newton._src.solvers.kamino._src.linalg.factorize.llt_blocked_rcm_solver import LLTBlockedRCMSolver
 from newton.tests.kamino import setup_test_output, setup_tests, test_context
@@ -61,7 +61,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
             vectors.append(rng.standard_normal(n).astype(np.float32))
         for parallel in (False, True) if self.default_device.is_cuda else (False,):
             with self.subTest(parallel=parallel):
-                info = DenseSquareMultiLinearInfo()
+                info = LinearOperatorInfo()
                 info.finalize(dimensions=capacities, dtype=wp.float32, device=self.default_device)
                 info.dim.assign(np.asarray(active, dtype=np.int32))
                 storage = make_dense_matrix_storage(info, matrices)
@@ -181,7 +181,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         matrix_2 = make_banded_spd(9)
         rhs_np = rng.standard_normal(n).astype(np.float32)
 
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=[n], dtype=wp.float32, device=self.default_device)
         matrix_wp = wp.array(matrix_1.reshape(1, -1), dtype=wp.float32, device=self.default_device)
         rhs_wp = wp.array(rhs_np, dtype=wp.float32, device=self.default_device)
@@ -226,7 +226,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         matrix[indices + 1, indices] = -0.25
         rhs = np.arange(1, n + 1, dtype=np.float32)
 
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=[n], dtype=wp.float32, device=self.default_device)
         matrix_wp = wp.array(matrix.reshape(1, -1), dtype=wp.float32, device=self.default_device)
         rhs_wp = wp.array(rhs, dtype=wp.float32, device=self.default_device)
@@ -261,7 +261,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         matrix[indices + 1, indices] = -0.25
         rhs = np.arange(1, n + 1, dtype=np.float32)
 
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=[n], dtype=wp.float32, device=self.default_device)
         matrix_wp = wp.array(matrix.reshape(1, -1), dtype=wp.float32, device=self.default_device)
         rhs_wp = wp.array(rhs, dtype=wp.float32, device=self.default_device)
@@ -310,7 +310,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
                 matrix[indices + 1, indices] = -0.25
                 rhs = np.ones(n, dtype=np.float32)
 
-                info = DenseSquareMultiLinearInfo()
+                info = LinearOperatorInfo()
                 info.finalize(dimensions=[n] * batch_size, dtype=wp.float32, device=self.default_device)
                 matrix_wp = wp.array(
                     make_dense_matrix_storage(info, [matrix] * batch_size),
@@ -395,7 +395,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         self.assertFalse(np.array_equal(recomputed.numpy(), cached))
 
         # Discarding the first capture must not mark the solver's permutation initialized.
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=[n], dtype=wp.float32, device=device)
         solver = LLTBlockedRCMSolver(
             operator=DenseLinearOperatorData(info=info, mat=matrix_wp),
@@ -460,7 +460,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         matrix = dense @ dense.T + np.eye(n, dtype=np.float32)
         rhs = rng.standard_normal(n).astype(np.float32)
 
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=[n], dtype=wp.float32, device=self.default_device)
         matrix_wp = wp.array(matrix.reshape(1, -1), dtype=wp.float32, device=self.default_device)
         rhs_wp = wp.array(rhs, dtype=wp.float32, device=self.default_device)
@@ -510,7 +510,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         logger.debug("b_wp (%s):\n%s\n", problem.b_wp.shape, problem.b_wp.numpy().reshape((N,)))
 
         # Create the linear operator meta-data
-        opinfo = DenseSquareMultiLinearInfo()
+        opinfo = LinearOperatorInfo()
         opinfo.finalize(dimensions=problem.dims, dtype=problem.wp_dtype, device=self.default_device)
         logger.debug("opinfo:\n%s", opinfo)
 
@@ -628,7 +628,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
         logger.debug("b_wp (%s):\n%s\n", problem.b_wp.shape, problem.b_wp.numpy().reshape((N_max,)))
 
         # Create the linear operator meta-data
-        opinfo = DenseSquareMultiLinearInfo()
+        opinfo = LinearOperatorInfo()
         opinfo.finalize(dimensions=problem.maxdims, dtype=problem.wp_dtype, device=self.default_device)
         logger.debug("opinfo:\n%s", opinfo)
 
@@ -744,7 +744,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
             logger.debug("[%d]: b_wp_np (%s):\n%s\n", i, b_wp_np.shape, b_wp_np)
 
         # Create the linear operator meta-data
-        opinfo = DenseSquareMultiLinearInfo()
+        opinfo = LinearOperatorInfo()
         opinfo.finalize(dimensions=problem.dims, dtype=problem.wp_dtype, device=self.default_device)
         logger.debug("opinfo:\n%s", opinfo)
 
@@ -863,7 +863,7 @@ class TestLinAlgLLTBlockedRCMSolver(NewtonTestCase):
             logger.debug("[%d]: b_wp_np (%s):\n%s\n", i, b_wp_np.shape, b_wp_np)
 
         # Create the linear operator meta-data
-        opinfo = DenseSquareMultiLinearInfo()
+        opinfo = LinearOperatorInfo()
         opinfo.finalize(dimensions=problem.maxdims, dtype=problem.wp_dtype, device=self.default_device)
         logger.debug("opinfo:\n%s", opinfo)
 

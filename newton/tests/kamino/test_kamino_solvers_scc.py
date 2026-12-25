@@ -22,8 +22,8 @@ from newton._src.solvers.kamino._src.kinematics.constraints import unpack_constr
 from newton._src.solvers.kamino._src.kinematics.jacobians import DenseSystemJacobians
 from newton._src.solvers.kamino._src.linalg import (
     DenseLinearOperatorData,
-    DenseSquareMultiLinearInfo,
     LDLBlockSparseSolver,
+    LinearOperatorInfo,
     LLTBlockedRCMSolver,
     LLTBlockedSolver,
 )
@@ -2148,7 +2148,7 @@ class TestSCCSolver(NewtonTestCase):
                 """Copy the response layout to the selected device."""
                 return wp.array(values, dtype=wp.int32, device=device)
 
-            info = DenseSquareMultiLinearInfo()
+            info = LinearOperatorInfo()
             info.finalize([8, 2, 1], dtype=wp.float32, device=device)
             info.dim.assign(njc)
             scale = np.linspace(0.5, 1.6, info.total_vec_size).astype(np.float32)

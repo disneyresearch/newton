@@ -23,7 +23,7 @@ from .....utils.deprecation import warn_deprecation
 from . import conjugate, factorize
 from .blas import zero_dense_blocks
 from .conjugate_fused import MAX_BLOCKS_PER_ROW, build_row_index, build_transpose_index, make_fused_cr_kernel
-from .core import DenseLinearOperatorData, DenseSquareMultiLinearInfo, make_dtype_tolerance, validate_dense_matrix_shape
+from .core import DenseLinearOperatorData, LinearOperatorInfo, make_dtype_tolerance, validate_dense_matrix_shape
 from .sparse_operator import BlockSparseLinearOperators
 from .types import IndexType, ScalarType
 
@@ -498,7 +498,7 @@ class LLTSequentialSolver(DirectSolver[ScalarType, IndexType]):
             raise ValueError("The provided operator does not have any associated info!")
 
         # Ensure that the underlying operator is compatible with LLT
-        if not isinstance(A.info, DenseSquareMultiLinearInfo):
+        if not isinstance(A.info, LinearOperatorInfo):
             raise ValueError("LLT factorization requires a square matrix.")
 
         # Allocate the Cholesky factorization matrix and the
@@ -666,7 +666,7 @@ class LLTBlockedSolver(DirectSolver[ScalarType, IndexType]):
             raise ValueError("The provided operator does not have any associated info!")
 
         # Ensure that the underlying operator is compatible with LLT
-        if not isinstance(A.info, DenseSquareMultiLinearInfo):
+        if not isinstance(A.info, LinearOperatorInfo):
             raise ValueError("LLT factorization requires a square matrix.")
 
         # Allocate the Cholesky factorization matrix and the
@@ -790,7 +790,7 @@ class ConjugateGradientSolver(IterativeSolver[ScalarType, IndexType]):
     def _allocate_impl(self, operator, **kwargs: dict[str, Any]) -> None:
         # Validate square operator for dense case
         if isinstance(operator, DenseLinearOperatorData):
-            if not isinstance(operator.info, DenseSquareMultiLinearInfo):
+            if not isinstance(operator.info, LinearOperatorInfo):
                 raise ValueError("ConjugateGradientSolver requires a square matrix operator.")
 
         if self._preconditioner == "jacobi":
@@ -885,7 +885,7 @@ class ConjugateResidualSolver(IterativeSolver[ScalarType, IndexType]):
     @override
     def _allocate_impl(self, operator, **kwargs: dict[str, Any]) -> None:
         if isinstance(operator, DenseLinearOperatorData):
-            if not isinstance(operator.info, DenseSquareMultiLinearInfo):
+            if not isinstance(operator.info, LinearOperatorInfo):
                 raise ValueError("ConjugateResidualSolver requires a square matrix operator.")
 
         if self._preconditioner == "jacobi":

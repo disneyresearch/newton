@@ -7,7 +7,7 @@ from . import utils
 from .core import (
     DenseLinearOperatorData,
     DenseRectangularMultiLinearInfo,
-    DenseSquareMultiLinearInfo,
+    LinearOperatorInfo,
     prefix_offsets,
     segment_local_indices,
 )
@@ -63,13 +63,13 @@ __all__ = [
     "ConjugateResidualSolverFused",
     "DenseLinearOperatorData",
     "DenseRectangularMultiLinearInfo",
-    "DenseSquareMultiLinearInfo",
     "DirectSolver",
     "IterativeSolver",
     "LDLBlockSparseSolver",
     "LLTBlockedRCMSolver",
     "LLTBlockedSolver",
     "LLTSequentialSolver",
+    "LinearOperatorInfo",
     "LinearSolver",
     "LinearSolverNameToType",
     "LinearSolverType",

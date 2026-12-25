@@ -31,7 +31,7 @@ from newton._src.solvers.kamino._src.kinematics.jacobians import (
 )
 from newton._src.solvers.kamino._src.kinematics.joints import compute_joints_data
 from newton._src.solvers.kamino._src.kinematics.limits import LimitsKamino
-from newton._src.solvers.kamino._src.linalg.core import DenseSquareMultiLinearInfo
+from newton._src.solvers.kamino._src.linalg.core import LinearOperatorInfo
 from newton._src.solvers.kamino.solver_kamino import _world_contact_capacity
 from newton.tests.utils.basics import build_boxes_fourbar, make_basics_heterogeneous_builder
 
@@ -67,7 +67,7 @@ wp.set_module_options({"enable_backward": False, "default_grid_stride": False})
 
 
 def make_dense_matrix_storage(
-    info: DenseSquareMultiLinearInfo, matrices: list[np.ndarray], fill_value: float = 0.0
+    info: LinearOperatorInfo, matrices: list[np.ndarray], fill_value: float = 0.0
 ) -> np.ndarray:
     """Pack each active matrix into its padded storage row."""
     storage = np.full(info.matrix_shape, fill_value, dtype=np.float32)

@@ -82,7 +82,7 @@ from ..geometry.contacts import ContactsKamino
 from ..kinematics.constraints import get_max_constraints_per_world
 from ..kinematics.jacobians import ColMajorSparseConstraintJacobians, DenseSystemJacobians, SparseSystemJacobians
 from ..kinematics.limits import LimitsKamino
-from ..linalg import DenseLinearOperatorData, DenseSquareMultiLinearInfo, LinearSolverType
+from ..linalg import DenseLinearOperatorData, LinearOperatorInfo, LinearSolverType
 from ..linalg.blas import (
     _make_masked_zero_kernel_1d,
     block_sparse_gemv,
@@ -1353,7 +1353,7 @@ class DelassusOperator:
         return self._solver
 
     @property
-    def info(self) -> DenseSquareMultiLinearInfo[wp.float32, wp.int32]:
+    def info(self) -> LinearOperatorInfo[wp.float32, wp.int32]:
         """
         Returns the dimensions and offsets of the Delassus matrix blocks.
         """
@@ -1435,7 +1435,7 @@ class DelassusOperator:
 
         # Construct the Delassus operator data structure
         self._operator = DenseLinearOperatorData[wp.float32, wp.int32]()
-        self._operator.info = DenseSquareMultiLinearInfo[wp.float32, wp.int32]()
+        self._operator.info = LinearOperatorInfo[wp.float32, wp.int32]()
         self._operator.mat = wp.zeros(shape=matrix_shape, dtype=wp.float32, device=self._device)
         if (model.info is not None) and (data.info is not None):
             self._operator.info.assign(
@@ -1961,7 +1961,7 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
 
         # Problem info object
         # TODO: Create more general info object independent of dense matrix representation
-        self._info: DenseSquareMultiLinearInfo[wp.float32, wp.int32] | None = None
+        self._info: LinearOperatorInfo[wp.float32, wp.int32] | None = None
 
         # Declare the device cache
         self._device: wp.DeviceLike = None
@@ -2083,7 +2083,7 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
         # Use the model's device
         self._device = model.device
 
-        self._info = DenseSquareMultiLinearInfo[wp.float32, wp.int32]()
+        self._info = LinearOperatorInfo[wp.float32, wp.int32]()
         if model.info is not None and data.info is not None:
             self._info.assign(
                 maxdim=model.info.max_total_cts,
@@ -2791,7 +2791,7 @@ class BlockSparseMatrixFreeDelassusOperator(BlockSparseLinearOperators[wp.float3
     ###
 
     @property
-    def info(self) -> DenseSquareMultiLinearInfo[wp.float32, wp.int32] | None:
+    def info(self) -> LinearOperatorInfo[wp.float32, wp.int32] | None:
         """
         Returns the info object for the Delassus problem dimensions and sizes.
         """

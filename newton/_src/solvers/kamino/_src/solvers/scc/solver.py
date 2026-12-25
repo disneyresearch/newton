@@ -19,8 +19,8 @@ from ...kinematics.jacobians import SparseSystemJacobians
 from ...kinematics.limits import LimitsKamino
 from ...linalg import (
     DenseLinearOperatorData,
-    DenseSquareMultiLinearInfo,
     LDLBlockSparseSolver,
+    LinearOperatorInfo,
     LLTBlockedRCMSolver,
     LLTBlockedSolver,
     RedundantRowShift,
@@ -496,7 +496,7 @@ class SCCSolver:
             capacities = [(dim + tile - 1) // tile * tile for dim in factor_dims]
 
         operator = DenseLinearOperatorData()
-        operator.info = DenseSquareMultiLinearInfo()
+        operator.info = LinearOperatorInfo()
         operator.info.finalize(capacities, dtype=float32, device=self._device)
         self._data.bilateral_dim = wp.array(factor_dims, dtype=wp.int32, device=self._device)
         operator.info.dim = self._data.bilateral_dim

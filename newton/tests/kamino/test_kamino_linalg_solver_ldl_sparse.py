@@ -10,7 +10,7 @@ import numpy as np
 import warp as wp
 
 import newton
-from newton._src.solvers.kamino._src.linalg import DenseLinearOperatorData, DenseSquareMultiLinearInfo
+from newton._src.solvers.kamino._src.linalg import DenseLinearOperatorData, LinearOperatorInfo
 from newton._src.solvers.kamino._src.linalg.factorize.ldl_sparse import LDLBlockSparseSolver
 from newton.tests.kamino import setup_test_output, setup_tests
 from newton.tests.unittest_utils import NewtonTestCase
@@ -24,7 +24,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
         """Match the source MECA and RCM permutations on disconnected block graphs."""
         # A clique and a cycle distinguish MECA from minimum-degree ordering.
         edges = [(i, j) for i in range(4) for j in range(i)] + [(4, 5), (5, 6), (6, 7), (7, 4)]
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize([8], dtype=wp.float32, device="cpu")
         operator = DenseLinearOperatorData(info=info)
         for ordering, expected in (
@@ -48,7 +48,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
         capacity = 1537  # Reserved contact rows must not create cubic symbolic metadata.
         for device, ordering in product([wp.get_device("cpu"), *wp.get_cuda_devices()[:1]], ("meca", "rcm")):
             with self.subTest(device=device, ordering=ordering):
-                info = DenseSquareMultiLinearInfo()
+                info = LinearOperatorInfo()
                 info.finalize([capacity], dtype=wp.float32, device=device)
                 info.dim.assign([13])
                 matrix = wp.zeros(info.matrix_shape, device=device)
@@ -126,7 +126,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
             matrices.append(a)
         for device, ordering in product([wp.get_device("cpu"), *wp.get_cuda_devices()[:1]], ("meca", "rcm")):
             with self.subTest(device=device, ordering=ordering):
-                info = DenseSquareMultiLinearInfo()
+                info = LinearOperatorInfo()
                 info.finalize([8, 4, 1], dtype=wp.float32, device=device)
                 source = np.zeros(info.matrix_shape, dtype=np.float32)
                 for world, matrix in enumerate(matrices):
@@ -248,7 +248,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
         rhs = rng.normal(size=(23, 3)).astype(np.float32)
         for device, ordering in product([wp.get_device("cpu"), *wp.get_cuda_devices()[:1]], ("meca", "rcm")):
             with self.subTest(device=device, ordering=ordering):
-                info = DenseSquareMultiLinearInfo()
+                info = LinearOperatorInfo()
                 info.finalize([14, 9], dtype=wp.float32, device=device)
                 info.dim.assign([13, 7])
                 source = np.zeros(info.matrix_shape, dtype=np.float32)
@@ -299,7 +299,7 @@ class TestLDLBlockSparseSolver(NewtonTestCase):
             with self.subTest(device=device, ordering=ordering):
                 groups = [[list(range(i, i + 6)) for i in range(0, 96, 6)]] * 2
                 edges = [[(i, i + 1) for i in range(15)]] * 2
-                info = DenseSquareMultiLinearInfo()
+                info = LinearOperatorInfo()
                 info.finalize([96, 96], dtype=wp.float32, device=device)
                 matrices = np.stack([np.eye(96, dtype=np.float32)] * 2)
                 matrices[1, 0, 0] = -1e-6

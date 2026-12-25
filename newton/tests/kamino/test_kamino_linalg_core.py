@@ -12,7 +12,7 @@ import warp as wp
 import newton
 from newton._src.solvers.kamino._src.linalg.core import (
     DenseRectangularMultiLinearInfo,
-    DenseSquareMultiLinearInfo,
+    LinearOperatorInfo,
     dense_matrix_layout,
     make_dtype_tolerance,
     prefix_offsets,
@@ -62,7 +62,7 @@ class TestLinAlgCorePrefixOffsets(NewtonTestCase):
             self.assertEqual(dense_matrix_layout(sizes), shape)
         for info_type, dims in (
             (DenseRectangularMultiLinearInfo, [(46341, 46341), (1, 1)]),
-            (DenseSquareMultiLinearInfo, [46341, 1]),
+            (LinearOperatorInfo, [46341, 1]),
         ):
             info = info_type()
             info.finalize(dimensions=dims, itype=wp.int32)
@@ -237,7 +237,7 @@ class TestLinAlgCoreDenseMultiLinearSquareInfo(NewtonTestCase):
 
     def test_00_make_single_square_default(self):
         dims = 4
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=dims)
         logger.debug("info:\n%s", info)
         logger.debug("info.maxdim: %s", info.maxdim)
@@ -259,7 +259,7 @@ class TestLinAlgCoreDenseMultiLinearSquareInfo(NewtonTestCase):
 
     def test_01_make_single_square_wp_float64_int64(self):
         dims = 13
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=dims, dtype=wp.float64, itype=wp.int64)
         logger.debug("info:\n%s", info)
         logger.debug("info.maxdim: %s", info.maxdim)
@@ -281,7 +281,7 @@ class TestLinAlgCoreDenseMultiLinearSquareInfo(NewtonTestCase):
 
     def test_02_make_multiple_square(self):
         dims = [4, 10, 5, 12]
-        info = DenseSquareMultiLinearInfo()
+        info = LinearOperatorInfo()
         info.finalize(dimensions=dims)
         logger.debug("info:\n%s", info)
         logger.debug("info.maxdim: %s", info.maxdim)
@@ -306,7 +306,7 @@ class TestLinAlgCoreDenseMultiLinearSquareInfo(NewtonTestCase):
         """Reject arrays whose elements are not adjacent along the last dimension."""
         dims = [4, 3]
         for info_type, finalize_dims in (
-            (DenseSquareMultiLinearInfo, dims),
+            (LinearOperatorInfo, dims),
             (DenseRectangularMultiLinearInfo, [(n, n) for n in dims]),
         ):
             with self.subTest(info_type=info_type.__name__):
